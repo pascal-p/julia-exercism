@@ -2,16 +2,7 @@ using Random
 
 const ALPHA = "abcdefghijklmnopqrstuvwxyz0123456789"
 const LEN_ALPHA = length(ALPHA)
-
-const L2IX = Dict(k => v for (k, v) ∈ zip(collect(ALPHA), collect(0:(LEN_ALPHA-1))))
-const IX2L = Dict(v => k for (k, v) ∈ L2IX)
-
-const NON_ALPHA_REXP = r"[^a-zA-Z0-9]"
-
 const LEN_GEN_KEY = 100
-
-const T_IC = Tuple{Integer,AbstractChar}
-const VT_IC = AbstractVector{<:T_IC}
 
 """
     @key_checker fn
@@ -57,9 +48,8 @@ lowercase `[a-z0-9]`). If `key` is omitted or `nothing`, generates a random
 """
 encode(txt::AbstractString) = encode(txt, nothing)
 
-@key_checker function encode(txt::AbstractString, key::Union{AbstractString,Nothing})
-    xcode_fn(txt_filtered_to_vec(txt), key |> lowercase, encode_fn)
-end
+@key_checker encode(txt::AbstractString, key::Union{AbstractString,Nothing}) =
+    _xcode(txt, key, +)
 
 """
     decode(txt::AbstractString, key::AbstractString)
@@ -69,31 +59,33 @@ length 4, lowercase `[a-z0-9]`).
 """
 decode(::AbstractString) = throw(ArgumentError("Expecting a key as well for decoding"))
 
-@key_checker function decode(txt::AbstractString, key::AbstractString)
-    xcode_fn(txt_filtered_to_vec(txt), key |> lowercase, decode_fn)
-end
+@key_checker decode(txt::AbstractString, key::AbstractString) = _xcode(txt, key, -)
 
 ## Private helpers
 
 generate_key() = Random.randstring(ALPHA, LEN_GEN_KEY)
 
-xcode_fn(vtxt::VT_IC, key::AbstractString, fn) =
-    fn.(vtxt, key) |> ixes -> map(ix -> IX2L[ix], ixes) |> a -> join(a)
-
-function encode_fn(tuple::T_IC, key::AbstractString)
-    (ix, ch) = tuple
-    keylen = length(key)
-    (L2IX[ch] + L2IX[key[key_index(ix, keylen)]]) % LEN_ALPHA
+@inline function _char_ix(ch::AbstractChar)
+    'a' ≤ ch ≤ 'z' && return ch - 'a'
+    'A' ≤ ch ≤ 'Z' && return ch - 'A'
+    '0' ≤ ch ≤ '9' && return 26 + (ch - '0')
+    -1
 end
 
-function decode_fn(tuple::T_IC, key::AbstractString)
-    (ix, ch) = tuple
-    keylen = length(key)
-    mod((L2IX[ch] - L2IX[key[key_index(ix, keylen)]]), LEN_ALPHA)
-end
+function _xcode(txt::AbstractString, key::AbstractString, op)
+    io = IOBuffer(; sizehint = ncodeunits(txt))
+    keylen = ncodeunits(key)
+    ix = 0
 
-@inline function txt_filtered_to_vec(txt::AbstractString)
-    lowercase(txt) |> t -> replace(t, r"[^a-z0-9]" => "") |> t -> enumerate(t) |> collect
-end
+    for ch ∈ txt
+        c_ix = _char_ix(ch)
+        c_ix < 0 && continue
 
-@inline key_index(ix::Integer, keylen::Integer) = mod1(ix, keylen)
+        ix += 1
+        k_ix = _char_ix(key[mod1(ix, keylen)])
+        out_ix = mod(op(c_ix, k_ix), LEN_ALPHA)
+        write(io, ALPHA[out_ix+1])
+    end
+
+    String(take!(io))
+end
