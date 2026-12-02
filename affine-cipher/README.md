@@ -69,6 +69,18 @@ harder to guess things based on word boundaries.
     - `15 * 7 mod 26 = 105 mod 26 = 1`
     - `7` is the MMI of `15 mod 26`
 
+## Lessons learned
+- **Robust, Hygienic Function-Wrapping Macros (`@coprime_checker`):** Unwrapping optional `where` and return-type `::` layers from `fn.args[1]` (instead of hardcoding `fn.args[1].args[1].args[3].args[1]`), validating `fn.head in (:function, :(=))`, and returning `esc(fn)` makes the macro work cleanly with or without return annotations, `where` clauses, or parameter type annotations.
+- **Reducing Keys Modulo `M` Up Front:** Computing `a, b = Int(mod(α, M)), Int(mod(β, M))` at entry (and using `mod` rather than `%`) handles negative keys (`α = -5`, `β = -7`), avoids `Int` overflow on `typemax(Int)`, and lets custom `xgcd(a, M)` operate strictly on non-negative inputs in `0:25`.
+- **Single-Pass `IOBuffer` & Shared Affine Helper:** Replacing `L2IX`/`IX2L` `Dict`s, `collect`, per-character regex, quadratic `reduce(grouping, ...)`, and `strip` (which returned `SubString{String}`) with a single-pass `_affine(src, a, b; group)` over `IOBuffer(; sizehint = ncodeunits(src))` + `String(take!(io))` returns a concrete `String` in $O(L)$ and handles both `encode` and `decode` ($D(y) = a^{-1}y + (-a^{-1}b) \bmod 26$).
+- **Avoiding Type Piracy & `Base` Shadowing:** Removed `import Base: +, -` on `(::Char, ::Integer, ::Integer)`, `|` shadowing, and custom `gcd` (reusing `xgcd(x, M)[1] == 1` for `iscoprime`).
+
+## Interactive Notebook
+Launch the Pluto notebook from inside `affine-cipher/`:
+```bash
+julia --project=.. -e 'using Pluto; Pluto.run(notebook="./affine-cipher_pluto.jl")'
+```
+
 ## Source
 
 Wikipedia [http://en.wikipedia.org/wiki/Affine_cipher](http://en.wikipedia.org/wiki/Affine_cipher)
@@ -76,3 +88,4 @@ Wikipedia [http://en.wikipedia.org/wiki/Affine_cipher](http://en.wikipedia.org/w
 ## Submitting Incomplete Solutions
 
 It's possible to submit an incomplete solution so you can see how others have completed the exercise.
+
