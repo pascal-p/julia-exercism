@@ -22,7 +22,6 @@ We have the following:
   fn.args[1].args[1].args[3].args[1] == α
   fn.args[2]                         == whole body of fn
 """
-
 macro coprime_checker(fn)
     (fn isa Expr && fn.head in (:function, :(=))) ||
         throw(ArgumentError("@coprime_checker must be applied to a function definition"))
@@ -55,27 +54,19 @@ end
 
   where encode(x, α, β) = (α × x + β) ≡ m
 """
-@coprime_checker function encode(
-    plain::AbstractString,
-    α::Integer,
-    β::Integer,
-)::AbstractString
+@coprime_checker function encode(plain::AbstractString, α::Integer, β::Integer)
     α, β = Int(mod(α, M)), Int(mod(β, M))
 
     |(plain, α, β, +) |>
-    ary -> reduce((s, c) -> grouping(s, c), ary, init = " ") |> s -> strip(s)
+    ary -> reduce((s, c) -> grouping(s, c), ary, init = " ") |> s -> String(strip(s))
 end
 
 """
-  decode(ciphered::AbstractString, α::Integer, β::Integer)
+    decode(ciphered::AbstractString, α::Integer, β::Integer)
 
-  where decode(y, α, β) = α-¹ × (y - β) ≡ m
+Decode `ciphered` with key `(α, β)` via `D(y) = α⁻¹ × (y - β) mod m`.
 """
-@coprime_checker function decode(
-    ciphered::AbstractString,
-    α::Integer,
-    β::Integer,
-)::AbstractString
+@coprime_checker function decode(ciphered::AbstractString, α::Integer, β::Integer)
     α, β = Int(mod(α, M)), Int(mod(β, M))
 
     α = xgcd(α, M)[2] # == max(xgcd(α, M)[2:3]...)
@@ -102,7 +93,7 @@ function |(src::AbstractString, α::Integer, β::Integer, op::Function)
         ary -> map(x -> '0' ≤ x ≤ '9' ? x : op(x, α, β), ary)
 end
 
-@inline function grouping(s::AbstractString, ch::Char)::AbstractString
+@inline function grouping(s::AbstractString, ch::Char)
     l = length(s) + 1
     l % GRP_SIZE == 0 ? string(s, ch, ' ') : string(s, ch)
 end
@@ -110,7 +101,7 @@ end
 for op ∈ (:+, :-)
     @eval begin
         ($op)(x::Char, α::Integer, β::Integer) =
-            ($(op) == +) ? IX2L[(α*L2IX[lowercase(x)]+β)%M] :
+            ($(op) == +) ? IX2L[mod(α * L2IX[lowercase(x)] + β, M)] :
             IX2L[mod(α * (L2IX[lowercase(x)] - β), M)]
     end
 end
@@ -124,7 +115,7 @@ such that α × x + β × 26 ≡ 1
  ref. https://en.wikipedia.org/wiki/Modular_multiplicative_inverse
       https://en.wikibooks.org/wiki/Algorithm_Implementation/Mathematics/Extended_Euclidean_algorithm
 """
-@inline function xgcd(x::Integer, y::Integer)::Tuple{Integer,Integer,Integer}
+@inline function xgcd(x::Integer, y::Integer)
     x₀, x₁, y₀, y₁ = 0, 1, 1, 0
     while x ≠ 0
         (q, x), y = divrem(y, x), x
@@ -135,18 +126,4 @@ such that α × x + β × 26 ≡ 1
     (y, x₀, y₀)
 end
 
-# """
-#   Calculate gcd(x, y) assuming x > 0 && y > 0
-# """
-# @inline function gcd(x::Integer, y::Integer)::Integer
-#     x, y = x < y ? (y, x) : (x, y)
-#     z₀ = zero(eltype(y))
-#     y == z₀ && (return x)
-#     while y > 1
-#         x, y = y, x % y
-#     end
-#     y == z₀ ? x : y
-# end
-
-# iscoprime(x::Integer)::Bool = gcd(x, M) == 1
 iscoprime(x::Integer)::Bool = xgcd(x, M)[1] == 1
