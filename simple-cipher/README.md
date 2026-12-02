@@ -85,3 +85,15 @@ To run the tests, run `julia runtests.jl`
 ## Source
 
 Substitution Cipher at Wikipedia [http://en.wikipedia.org/wiki/Substitution_cipher](http://en.wikipedia.org/wiki/Substitution_cipher)
+
+## Lessons learned
+- **1-Based Key Wraparound (`mod1`):** `kx = ix % keylen; kx == 0 ? 1 : kx` mapped `ix == keylen` to `1` instead of `keylen`, silently skipping the last character of every key (`encode("aaaa", "abcd")` returned `"abca"`). Using `mod1(ix, keylen)` fixes 1-based wraparound cleanly.
+- **Robust, Hygienic `@key_checker` Macro:** Unwrapping optional `where`/`::` signature layers, checking `fn.head in (:function, :(=))`, returning `esc(fn)`, fixing the off-by-one length guard (`< 4` instead of `< 3`), and validating characters with `all(c -> 'a' ≤ c ≤ 'z' || '0' ≤ c ≤ '9', key)` makes the macro work on both `function ... end` and short-form `=` definitions.
+- **Single-Pass `IOBuffer` & Direct ASCII Indexing:** Replacing `L2IX`/`IX2L` `Dict`s, regex `replace`, `collect(enumerate(...))`, and intermediate `Vector`s with `_xcode(txt, key, op)` over `IOBuffer(; sizehint = ncodeunits(txt))` + `String(take!(io))` and `_char_idx` + `ALPHA[out_idx + 1]` runs in a single $O(L)$ pass with concrete types.
+- **Generic `AbstractString` & `Random.randstring`:** Accepting `AbstractString` supports `SubString` inputs, and `Random.randstring(ALPHA, LEN_GEN_KEY)` replaces manual random key generation in one line.
+
+## Interactive Notebook
+Launch the Pluto notebook from inside `simple-cipher/`:
+```bash
+julia --project=.. -e 'using Pluto; Pluto.run(notebook="./simple-cipher_pluto.jl")'
+```
