@@ -22,24 +22,29 @@ We have the following:
   fn.args[1].args[1].args[3].args[1] == α
   fn.args[2]                         == whole body of fn
 """
+
 macro coprime_checker(fn)
-    if typeof(fn) == Expr
-        ## extract var and build checker
-        # local var = expr.args[1].args[3] # w/o any type annotation
-        local var = fn.args[1].args[1].args[3].args[1]                            # access α
-        local check = :(
-            !iscoprime($(var)) && throw(ArgumentError("$($(var)) and M=$(M) not coprime"))
-        )
+    (fn isa Expr && fn.head in (:function, :(=))) ||
+        throw(ArgumentError("@coprime_checker must be applied to a function definition"))
 
-        fn.args[2] = :(
-            begin
-                $(check)       # Inject check as first line in the body of the target function
-                $(fn.args[2])  # Copy original function body unchanged
-            end
-        )
+    # Unwrap optional `where` and return-type `::` layers to reach `:call`
+    sig = fn.args[1]
+    while sig isa Expr && sig.head in (:where, :(::))
+        sig = sig.args[1]
     end
+    (sig isa Expr && sig.head === :call && length(sig.args) ≥ 3) ||
+        throw(ArgumentError("Expected a function with at least 2 arguments, got: $sig"))
 
-    fn
+    # Extract 2nd parameter name whether typed (`α::Integer`) or untyped (`α`)
+    arg = sig.args[3]
+    var = (arg isa Expr && arg.head === :(::)) ? arg.args[1] : arg
+
+    check = :(
+        iscoprime(Int(mod($var, M))) ||
+        throw(ArgumentError("$($var) and M=$M are not coprime"))
+    )
+    fn.args[2] = Expr(:block, check, fn.args[2])
+    return esc(fn)
 end
 
 ##
@@ -55,6 +60,8 @@ end
     α::Integer,
     β::Integer,
 )::AbstractString
+    α, β = Int(mod(α, M)), Int(mod(β, M))
+
     |(plain, α, β, +) |>
     ary -> reduce((s, c) -> grouping(s, c), ary, init = " ") |> s -> strip(s)
 end
@@ -69,6 +76,8 @@ end
     α::Integer,
     β::Integer,
 )::AbstractString
+    α, β = Int(mod(α, M)), Int(mod(β, M))
+
     α = xgcd(α, M)[2] # == max(xgcd(α, M)[2:3]...)
 
     |(ciphered, α, β, -) |> ary -> join(ary)
@@ -126,17 +135,18 @@ such that α × x + β × 26 ≡ 1
     (y, x₀, y₀)
 end
 
-"""
-  Calculate gcd(x, y) assuming x > 0 && y > 0
-"""
-@inline function gcd(x::Integer, y::Integer)::Integer
-    x, y = x < y ? (y, x) : (x, y)
-    z₀ = zero(eltype(y))
-    y == z₀ && (return x)
-    while y > 1
-        x, y = y, x % y
-    end
-    y == z₀ ? x : y
-end
+# """
+#   Calculate gcd(x, y) assuming x > 0 && y > 0
+# """
+# @inline function gcd(x::Integer, y::Integer)::Integer
+#     x, y = x < y ? (y, x) : (x, y)
+#     z₀ = zero(eltype(y))
+#     y == z₀ && (return x)
+#     while y > 1
+#         x, y = y, x % y
+#     end
+#     y == z₀ ? x : y
+# end
 
-iscoprime(x::Integer)::Bool = gcd(x, M) == 1
+# iscoprime(x::Integer)::Bool = gcd(x, M) == 1
+iscoprime(x::Integer)::Bool = xgcd(x, M)[1] == 1

@@ -92,3 +92,18 @@ end
             replace(lowercase(text), r"\s+|\.|,|\?|!|;|;|\+|\*|\-|/|%|\$|\^|&|'|\"" => "")
     end
 end
+
+@testset "edge cases, negative/extreme keys, & concrete return types" begin
+    @test encode("", 5, 7) == ""
+    @test decode("", 5, 7) == ""
+    @test encode("yes", 5, 7) isa String
+    @test encode("", 5, 7) isa String
+    @test decode("xbt", 5, 7) isa String
+    @test encode(SubString("Testing, 1 2 3!", 1, 7), 3, 4) == "jqgjc rw"
+    @test encode("café", 5, 7) == "rhg"
+    @test_throws ArgumentError encode("yes", 0, 7)
+    @test decode(encode("a", 5, -7), 5, -7) == "a"
+    @test decode(encode("yes", -5, 7), -5, 7) == "yes"
+    @test encode("yes", typemax(Int), 1) == encode("yes", mod(typemax(Int), 26), 1)
+    @test decode(encode("yes", typemax(Int), 1), typemax(Int), 1) == "yes"
+end
