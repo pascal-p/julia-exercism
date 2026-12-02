@@ -1,26 +1,13 @@
-import Base: +, -
-
-const ALPHA = "abcdefghijklmnopqrstuvwxyz"
-const M = length(ALPHA)
-const L2IX = Dict(k => v for (k, v) in zip(collect(ALPHA), collect(0:M)))
-const IX2L = Dict(v => k for (k, v) in L2IX)
-const NON_ALPHA_REXP = r"[^a-zA-Z0-9]"
-const GRP_SIZE = 5 + 1 # + 1 for space
+const M = 26
+const GROUP_SIZE = 5
 
 """
-  Aim: inject oneliner to check whether the given α (2nd arg of encode/decode function) is co-prime with M
+    @coprime_checker fn
 
-With: @coprime_checker function encode(plain::AbstractString, α::Integer, β::Integer)::AbstractString
-We have the following:
-
-  fn.args[1]                         == encode(plain::AbstractString, α::Integer, β::Integer)::AbstractString
-  fn.args[1].args[1]                 == encode(plain::AbstractString, α::Integer, β::Integer)
-  fn.args[1].args[2]                 == AbstractString
-  fn.args[1].args[1].args[1]         == encode
-  fn.args[1].args[1].args[2]         == plain::AbstractString
-  fn.args[1].args[1].args[3]         == α::Integer
-  fn.args[1].args[1].args[3].args[1] == α
-  fn.args[2]                         == whole body of fn
+Macro that injects a coprimality check (`iscoprime(Int(mod(α, M)))`) as the
+first statement of a function whose 2nd argument is the multiplicative key `α`.
+Unwraps optional `where` and return-type `::` signature layers and preserves
+macro hygiene via `esc`.
 """
 macro coprime_checker(fn)
     (fn isa Expr && fn.head in (:function, :(=))) ||
@@ -50,70 +37,62 @@ end
 ## Public
 ##
 """
-  encode(plain::AbstractString, α::Integer, β::Integer)
+    encode(plain::AbstractString, α::Integer, β::Integer)
 
-  where encode(x, α, β) = (α × x + β) ≡ m
+Encode `plain` using the affine cipher `E(x) = (α * x + β) mod 26` over ASCII
+Latin letters. Digits `0`–`9` are preserved, case is normalized to lowercase,
+non-alphanumeric/non-ASCII characters are ignored, and output is grouped in
+blocks of 5 separated by spaces. Throws `ArgumentError` if `α` and `26` are
+not coprime.
 """
 @coprime_checker function encode(plain::AbstractString, α::Integer, β::Integer)
     α, β = Int(mod(α, M)), Int(mod(β, M))
-
-    |(plain, α, β, +) |>
-    ary -> reduce((s, c) -> grouping(s, c), ary, init = " ") |> s -> String(strip(s))
+    _affine(plain, α, β; group = true)
 end
 
 """
     decode(ciphered::AbstractString, α::Integer, β::Integer)
 
-Decode `ciphered` with key `(α, β)` via `D(y) = α⁻¹ × (y - β) mod m`.
+Decode `ciphered` using the inverse affine map `D(y) = α⁻¹ * (y - β) mod 26`.
+Throws `ArgumentError` if `α` and `26` are not coprime.
 """
 @coprime_checker function decode(ciphered::AbstractString, α::Integer, β::Integer)
     α, β = Int(mod(α, M)), Int(mod(β, M))
-
-    α = xgcd(α, M)[2] # == max(xgcd(α, M)[2:3]...)
-
-    |(ciphered, α, β, -) |> ary -> join(ary)
+    α_inv = mod(xgcd(α, M)[2], M)
+    # D(y) = α⁻¹ * (y - β) mod M = (α⁻¹ * y + (-α⁻¹ * β)) mod M
+    _affine(ciphered, α_inv, mod(-α_inv * β, M); group = false)
 end
-
 
 ##
 ## Internals
 ##
-"""
-  |(src::AbstractString, α::Integer, β::Integer, op)
+function _affine(src::AbstractString, α::Int, β::Int; group::Bool)
+    io = IOBuffer(; sizehint = ncodeunits(src))
+    count = 0
 
-  defines a pipeline which takes
-    - a src (text) and splits it into its characters
-    - a filter which excludes the non alpha characters
-    - a translator which encode/decode the characters
-"""
-function |(src::AbstractString, α::Integer, β::Integer, op::Function)
-    collect(src) |>
-    ary ->
-        filter((c) -> match(NON_ALPHA_REXP, string(c)) === nothing, ary) |>
-        ary -> map(x -> '0' ≤ x ≤ '9' ? x : op(x, α, β), ary)
-end
+    for ch ∈ src
+        out = if '0' ≤ ch ≤ '9'
+            ch
+        elseif 'a' ≤ ch ≤ 'z' || 'A' ≤ ch ≤ 'Z'
+            'a' + mod(α * (lowercase(ch) - 'a') + β, M)
+        else
+            continue
+        end
 
-@inline function grouping(s::AbstractString, ch::Char)
-    l = length(s) + 1
-    l % GRP_SIZE == 0 ? string(s, ch, ' ') : string(s, ch)
-end
+        group && count > 0 && count % GROUP_SIZE == 0 && (write(io, ' '))
 
-for op ∈ (:+, :-)
-    @eval begin
-        ($op)(x::Char, α::Integer, β::Integer) =
-            ($(op) == +) ? IX2L[mod(α * L2IX[lowercase(x)] + β, M)] :
-            IX2L[mod(α * (L2IX[lowercase(x)] - β), M)]
+        write(io, out)
+        count += 1
     end
+
+    String(take!(io))
 end
 
 """
-  Extended GCD(x, y) == α * x + β * y == g
+    xgcd(x::Integer, y::Integer)
 
-here y will be 26 (always), g is 1 thus find (α, β) relative integer Z
-such that α × x + β × 26 ≡ 1
-
- ref. https://en.wikipedia.org/wiki/Modular_multiplicative_inverse
-      https://en.wikibooks.org/wiki/Algorithm_Implementation/Mathematics/Extended_Euclidean_algorithm
+Extended Euclidean algorithm returning `(g, x₀, y₀)` such that
+`x₀ * x + y₀ * y == g == gcd(x, y)`.
 """
 @inline function xgcd(x::Integer, y::Integer)
     x₀, x₁, y₀, y₁ = 0, 1, 1, 0
