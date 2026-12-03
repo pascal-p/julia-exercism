@@ -6,15 +6,11 @@
   Trying to avoid overflow...
 """
 
-using InteractiveUtils
-
 import Base: <, ≤, >, ≥, ==, ≠
 import Base: +, -, *, /
 import Base: promote_rule, typemin, typemax, show, write, read
 import Base: numerator, denominator
 
-const SIGNED_INT_LE64 = (Int8, Int16, Int32, Int64)
-const STYPES = sort(subtypes(Signed), lt = (x, y) -> ≤(sizeof(x), sizeof(y)), rev = false)
 const AF = AbstractFloat
 const YaReal = Union{AF,AbstractIrrational,Integer} # Real == [ AbstractFloat, AbstractIrrational, Integer, Rational ]
 #                                                   # obviously we want to exclude Rational
@@ -56,18 +52,8 @@ end
 
 RationalNumber(r::RationalNumber) = r  ## Identity
 
-RationalNumber(x::Integer) = RationalNumber(x, Base.one(typeof(x)))
-
-
-for ix ∈ (1:(length(STYPES)-1))
-    for jx ∈ (ix+1):length(STYPES)
-        FT, TT = STYPES[ix], STYPES[jx]
-        @eval begin
-            RationalNumber(x::$FT, y::$TT) = RationalNumber($TT(x), y)
-            RationalNumber(x::$TT, y::$FT) = RationalNumber(x, $TT(y))
-        end
-    end
-end
+RationalNumber(x::Integer) = RationalNumber(x, one(x))
+RationalNumber(x::Integer, y::Integer) = RationalNumber(promote(x, y)...)
 
 RationalNumber{T}(x::Integer) where {T<:Integer} = RationalNumber(T(x), one(T))
 RationalNumber{T}(r::RationalNumber) where {T<:Integer} = RationalNumber(T(r.num), T(r.den))
@@ -128,47 +114,38 @@ end
 ## Arithmetic
 ##
 """
+    _checked(f_ovf, f_op, x::Integer, y::Integer)
+
+Compute `f_op(x, y)` using `Base.Checked` overflow detection (`f_ovf`),
+automatically widening (`Int8 -> ... -> Int128 -> BigInt`) only when overflow occurs.
+"""
+function _checked(f_ovf, f_op, x::Integer, y::Integer)
+    x, y = promote(x, y)
+    (x isa BigInt || x isa Bool) && return f_op(x, y)
+    res, ovf = f_ovf(x, y)
+    ovf ? _checked(f_ovf, f_op, widen(x), widen(y)) : res
+end
+
+"""
     mul_checked(x::Integer, y::Integer)
 
-Overflow-safe multiplication for signed integers, widening on overflow.
+Overflow-safe multiplication for integers, widening on overflow.
 """
-mul_checked(x::Integer, y::Integer) = op_checked(*, x, y)
+mul_checked(x::Integer, y::Integer) = _checked(Base.Checked.mul_with_overflow, *, x, y)
 
 """
     add_checked(x::Integer, y::Integer)
 
-Overflow-safe addition for signed integers, widening on overflow.
+Overflow-safe addition for integers, widening on overflow.
 """
-add_checked(x::Integer, y::Integer) = op_checked(+, x, y)
+add_checked(x::Integer, y::Integer) = _checked(Base.Checked.add_with_overflow, +, x, y)
 
 """
     sub_checked(x::Integer, y::Integer)
 
-Overflow-safe subtraction for signed integers, widening on overflow.
+Overflow-safe subtraction for integers, widening on overflow.
 """
-sub_checked(x::Integer, y::Integer) = op_checked(-, x, y)
-
-"""
-    op_checked(op, x::Integer, y::Integer)
-
-Compute `op(x, y)`, widening to `Int128` or `BigInt` if overflow occurs:
-- If both `x`, `y` are ≤ `Int64`: compare with `Int128` result and widen on overflow.
-- Else if both are `Signed` and neither is `BigInt`: compare with `BigInt` result and widen on overflow.
-- Else (`BigInt`): return `op(x, y)` directly.
-"""
-function op_checked(op, x::Integer, y::Integer)
-    r = op(x, y)
-
-    if typeof(x) ∈ SIGNED_INT_LE64 && typeof(y) ∈ SIGNED_INT_LE64
-        r_wide = op(Int128(x), Int128(y))
-        return r == r_wide ? r : r_wide
-
-    elseif x isa Signed && y isa Signed && !(x isa BigInt || y isa BigInt)
-        r_wider = op(BigInt(x), BigInt(y))
-        return r == r_wider ? r : r_wider
-    end
-    r
-end
+sub_checked(x::Integer, y::Integer) = _checked(Base.Checked.sub_with_overflow, -, x, y)
 
 ## Avoid overflow whenever possible...
 for (op, opchk) in ((:+, add_checked), (:-, sub_checked))
@@ -313,20 +290,10 @@ end
 
 
 function promote_get_sign(n::Integer, sign)
-    function _promote(n::Integer)
-        if isa(n, BigInt)
-            n
-        elseif n == typemin(typeof(n))
-            promote_f_t(n)
-        else
-            n
-        end
-    end
-
     promoted = false
     if n < 0
         sign *= -1
-        n = _promote(n) * -1 # n = promote_f_t(n) * -1
+        n = (n isa Base.BitSigned && n == typemin(n)) ? -widen(n) : -n
         @assert n > 0
         promoted = true
     end
@@ -341,22 +308,4 @@ function promote_other(this, promoted, other, promoted_other)
     end
 
     other, promoted_other
-end
-
-## No advantage in defining a macro
-# macro promote_f_t(n)
-#   quote
-#     local stypes = sort(subtypes(Signed), lt=(x, y) -> ≤(sizeof(x), sizeof(y)), rev=false)
-
-#     for (type_f, type_t) in zip(stypes[1:end-1], stypes[2:end])
-#       isa($(esc(n)), type_f) && return type_t($(esc(n)))
-#     end
-#   end
-# end
-
-function promote_f_t(n::Signed)
-    for (type_f, type_t) in zip(STYPES[1:(end-1)], STYPES[2:end])
-        isa(n, type_f) && return type_t(n)
-    end
-    n
 end
