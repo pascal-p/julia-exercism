@@ -11,12 +11,13 @@ using InteractiveUtils
 import Base: <, ≤, >, ≥, ==, ≠
 import Base: +, -, *, /, //
 import Base: promote_rule, typemin, typemax, show, write, read
+import Base: numerator, denominator
 
 const SIGNED_INT_LE64 = (Int8, Int16, Int32, Int64)
 const STYPES = sort(subtypes(Signed), lt = (x, y) -> ≤(sizeof(x), sizeof(y)), rev = false)
 const AF = AbstractFloat
 const YaReal = Union{AF,AbstractIrrational,Integer} # Real == [ AbstractFloat, AbstractIrrational, Integer, Rational ]
-#                                                     # obviously we want to exclude Rational
+#                                                   # obviously we want to exclude Rational
 include("./ya-macros.jl")
 
 #
@@ -55,26 +56,28 @@ end
 
 RationalNumber(r::RationalNumber) = r  ## Identity
 
-RationalNumber(x::Integer) = RationalNumber(x, Base.one(Integer))
+RationalNumber(x::Integer) = RationalNumber(x, Base.one(typeof(x)))
 
-for (FT, TT) in zip(STYPES[1:(end-1)], STYPES[2:end])
-    @eval begin
-        RationalNumber(x::$FT, y::$TT) = RationalNumber($TT(x), y)
-        RationalNumber(x::$TT, y::$FT) = RationalNumber(x, $TT(y))
+
+for ix ∈ (1:(length(STYPES)-1))
+    for jx ∈ (ix+1):length(STYPES)
+        FT, TT = STYPES[ix], STYPES[jx]
+        @eval begin
+            RationalNumber(x::$FT, y::$TT) = RationalNumber($TT(x), y)
+            RationalNumber(x::$TT, y::$FT) = RationalNumber(x, $TT(y))
+        end
     end
 end
 
-for (FT, TT) in ((Int8, Int), (Int16, Int), (Int32, Int), (Int, BigInt)) # remainder Int == Int64 (machine dependent)
-    @eval begin
-        RationalNumber(x::$FT, y::$TT) = RationalNumber($TT(x), y)
-        RationalNumber(x::$TT, y::$FT) = RationalNumber(x, $TT(y))
-    end
-end
-
+RationalNumber{T}(x::Integer) where {T<:Integer} = RationalNumber(T(x), one(T))
+RationalNumber{T}(r::RationalNumber) where {T<:Integer} =
+    RationalNumber(T(r.num), T(r.den))
 
 ##
-## Promotion rules
+## Conversion & Promotion rules
 ##
+Base.convert(::Type{F}, r::RationalNumber) where {F<:AbstractFloat} = F(r.num) / F(r.den)
+
 promote_rule(::Type{RationalNumber{T}}, ::Type{S}) where {T<:Integer,S<:Integer} =
     RationalNumber{promote_type(T, S)}
 promote_rule(
@@ -88,8 +91,8 @@ promote_rule(::Type{RationalNumber{T}}, ::Type{S}) where {T<:Integer,S<:AF} =
 ##
 ## Relational
 ##
-Base.zero(::Type{RationalNumber{T}}) where {T<:Integer} = RationalNumber(0, 1)
-Base.one(::Type{RationalNumber{T}}) where {T<:Integer} = RationalNumber(1, 1)
+Base.zero(::Type{RationalNumber{T}}) where {T<:Integer} = RationalNumber(zero(T), one(T))
+Base.one(::Type{RationalNumber{T}}) where {T<:Integer} = RationalNumber(one(T), one(T))
 
 Base.isone(r::RationalNumber{T}) where {T<:Integer} = isone(r.num) && isone(r.den)
 Base.iszero(r::RationalNumber{T}) where {T<:Integer} = iszero(r.num)
@@ -262,7 +265,17 @@ end
     x::Integer,
 )::RationalNumber where {T<:Integer}
     iszero(x) && return one(typeof(r))
-    RationalNumber(r.num ^ x, r.den ^ x)
+    if x < 0
+        iszero(r.num) && throw(
+            ArgumentError(
+                "(num: $(r.num), den: $(r.den)) undefined for negative power $(x)",
+            ),
+        )
+        m = x isa Base.BitSigned ? unsigned(-x) : -x  # NOTE: in 2's complement, unsigned(-typemin(Int8)) === UInt8(128) with zero overflow and zero widening!)
+        RationalNumber(r.den ^ m, r.num ^ m)
+    else
+        RationalNumber(r.num ^ x, r.den ^ x)
+    end
 end
 
 @check_undefined_form function Base.:^(
@@ -370,7 +383,6 @@ end
 
 
 function promote_get_sign(n::Integer, sign)
-
     function _promote(n::Integer)
         if isa(n, BigInt)
             n

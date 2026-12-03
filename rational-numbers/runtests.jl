@@ -389,3 +389,41 @@ end
     end
 
 end
+
+@testset "Edge Cases & Contracts" begin
+    # 1. Negative runtime integer exponent (bypasses Base.literal_pow)
+    let n = -3
+        @test RationalNumber(1, 2)^n == RationalNumber(8, 1)
+        @test RationalNumber(-1, 2)^n == RationalNumber(-8, 1)
+    end
+    let n = -1
+        @test_throws ArgumentError RationalNumber(0, 1)^n
+    end
+
+    # 2. Type preservation for zero / one / single-arg constructor
+    @test zero(RationalNumber{Int8}) === RationalNumber(Int8(0), Int8(1))
+    @test one(RationalNumber{UInt}) === RationalNumber(UInt(1), UInt(1))
+    @test RationalNumber(Int8(3)) === RationalNumber(Int8(3), Int8(1))
+
+    # 3. Mixed integer constructors
+    @test RationalNumber(Int8(1), Int32(2)) == RationalNumber(1, 2)
+    @test RationalNumber(Int8(1), BigInt(2)) == RationalNumber(1, 2)
+
+    # 4. Overflow safety in comparison, division, and mul_checked
+    @test RationalNumber(typemax(Int64), 1) > RationalNumber(1, 2)
+    @test RationalNumber(typemax(Int64), 1) / RationalNumber(1, 2) ==
+          RationalNumber(Int128(typemax(Int64)) * 2, Int128(1))
+    @test mul_checked(typemin(Int), typemax(Int)) ==
+          Int128(typemin(Int)) * Int128(typemax(Int))
+
+    # 5. Mixed-type division and float equality
+    @test RationalNumber(1, 2) / 2 == RationalNumber(1, 4)
+    @test 2 / RationalNumber(1, 2) == RationalNumber(4, 1)
+    @test RationalNumber(Int8(1), Int8(2)) / RationalNumber(1, 3) == RationalNumber(3, 2)
+    @test RationalNumber(1, 2) == 0.5
+    @test 0.5 == RationalNumber(1, 2)
+
+    # 6. Base.numerator / Base.denominator extension (not shadowing)
+    @test Base.numerator(RationalNumber(2, 4)) == 1
+    @test Base.denominator(RationalNumber(2, 4)) == 2
+end
