@@ -9,7 +9,7 @@
 using InteractiveUtils
 
 import Base: <, ≤, >, ≥, ==, ≠
-import Base: +, -, *, /, //
+import Base: +, -, *, /
 import Base: promote_rule, typemin, typemax, show, write, read
 import Base: numerator, denominator
 
@@ -97,29 +97,14 @@ Base.isone(r::RationalNumber{T}) where {T<:Integer} = isone(r.num) && isone(r.de
 Base.iszero(r::RationalNumber{T}) where {T<:Integer} = iszero(r.num)
 
 function Base.abs(r::RationalNumber{T}) where {T<:Integer}
-    function _abs(x::Integer)::Integer
-        num = abs(x)
-        if signbit(num)
-            if x ∈ SIGNED_INT_LE64
-                num = abs(Int128(r.num))
-
-            elseif isa(x, Int128)
-                num = abs(BigInt(x))
-
-            end  # No other cases
-        end
-        num
-    end
-
-    num, den = _abs(r.num), _abs(r.den)
-    RationalNumber(num, den)
+    r.num >= 0 && return r
+    num = (r.num isa Base.BitSigned && r.num == typemin(T)) ? -widen(r.num) : -r.num
+    RationalNumber(num, oftype(num, r.den))
 end
 
 for op in (:<, :≤, :>, :≥, :≠)
     @eval begin
         ## rational only
-        # ($op)(r₁::RationalNumber, r₂::RationalNumber)::Bool =
-        #    ($op)(r₁.num * r₂.den, r₂.num * r₁.den)
         ($op)(r₁::RationalNumber, r₂::RationalNumber)::Bool =
             ($op)(mul_checked(r₁.num, r₂.den), mul_checked(r₂.num, r₁.den))
 
@@ -142,53 +127,36 @@ end
 ##
 ## Arithmetic
 ##
-"""mul_checked for signed integers ONLY"""
-mul_checked(x::Integer, y::Integer)::Integer = op_checked(*, x, y)
+"""
+    mul_checked(x::Integer, y::Integer)
 
-"""add_checked for signed integers ONLY"""
-add_checked(x::Integer, y::Integer)::Integer = op_checked(+, x, y)
+Overflow-safe multiplication for signed integers, widening on overflow.
+"""
+mul_checked(x::Integer, y::Integer) = op_checked(*, x, y)
 
-"""sub_checked for signed integers ONLY"""
-function sub_checked(x::Integer, y::Integer)
-    r = x - y
+"""
+    add_checked(x::Integer, y::Integer)
 
-    if typeof(x) ∈ SIGNED_INT_LE64 && typeof(y) ∈ SIGNED_INT_LE64 && r == Int128(x) - y # y will be promoted
-        r  # no overflow for Int64
+Overflow-safe addition for signed integers, widening on overflow.
+"""
+add_checked(x::Integer, y::Integer) = op_checked(+, x, y)
 
-    elseif typeof(x) ∈ STYPES && typeof(y) ∈ STYPES && r == BigInt(x) - y
-        r  # no overflow for Int128
+"""
+    sub_checked(x::Integer, y::Integer)
 
-    elseif x == 0 || y == 0
-        r
+Overflow-safe subtraction for signed integers, widening on overflow.
+"""
+sub_checked(x::Integer, y::Integer) = op_checked(-, x, y)
 
-    elseif x < 0 && y > 0 && r > 0  # r should be <0!
-        r = _retry(-, r, x, y)
+"""
+    op_checked(op, x::Integer, y::Integer)
 
-    elseif x > 0 && y < 0 && r < 0  # r should be >0!
-        r = _retry(-, r, x, y)
-
-    elseif x < 0 && y < 0 && r > 0
-        r = _retry(-, r, x, y)
-
-    elseif x > 0 && y > 0 && r < 0
-        r = _retry(-, r, x, y)
-
-        #else
-        #  throw(ArgumentError("Not yet implemented for op - "))
-    end
-    r
-end
-
+Compute `op(x, y)`, widening to `Int128` or `BigInt` if overflow occurs:
+- If both `x`, `y` are ≤ `Int64`: compare with `Int128` result and widen on overflow.
+- Else if both are `Signed` and neither is `BigInt`: compare with `BigInt` result and widen on overflow.
+- Else (`BigInt`): return `op(x, y)` directly.
+"""
 function op_checked(op, x::Integer, y::Integer)
-    """
-    • If both x, y are ≤ Int64: compute r_wide = op(Int128(x), Int128(y)).
-      • If r == r_wide → no overflow → return r (stays Int64).
-      • Else → overflow happened → return r_wide (exact Int128)!
-    • Else if both are Signed and neither is BigInt (i.e. at least one is Int128): compute r_wider = op(BigInt(x), BigInt(y)).
-      • If r == r_wider → no overflow → return r (stays Int128).
-      • Else → overflow happened → return r_wider (exact BigInt)!
-    • Else (BigInt): r is already exact → return r.
-    """
     r = op(x, y)
 
     if typeof(x) ∈ SIGNED_INT_LE64 && typeof(y) ∈ SIGNED_INT_LE64
@@ -198,22 +166,6 @@ function op_checked(op, x::Integer, y::Integer)
     elseif x isa Signed && y isa Signed && !(x isa BigInt || y isa BigInt)
         r_wider = op(BigInt(x), BigInt(y))
         return r == r_wider ? r : r_wider
-    end
-    r
-end
-
-function _retry(op, r::Integer, x::Integer, y::Integer)::Integer
-    if r == 0 && x ≠ 0 && y ≠ 0
-        typeof(r) == Int64 && (r = op(Int128(x), Int128(y)))
-        # is r still 0? x ≠ 0 && y ≠ 0 still...
-        r == 0 && typeof(r) == Int128 && (r = op(BigInt(x), BigInt(y)))
-
-    elseif r < x || r < y
-        typeof(r) == Int64 && (r = op(Int128(x), Int128(y)))                       # Redo with Int128
-
-        (r < x || r < y) && typeof(r) == Int128 && (r = op(BigInt(x), BigInt(y)))  # Redo with BigInt
-    else
-        # NOOP looks ok
     end
     r
 end
@@ -245,15 +197,11 @@ end
 
 function Base.:/(r₁::RationalNumber{T}, r₂::RationalNumber{T}) where {T<:Integer}
     r₂.num == 0 && throw(ArgumentError("[2] Denominator cannot be 0"))
-    # RationalNumber(r₁.num * r₂.den, r₁.den * r₂.num)
     RationalNumber(mul_checked(r₁.num, r₂.den), mul_checked(r₁.den, r₂.num))
 end
 
 ## Power :^
-@check_undefined_form function Base.:^(
-    r::RationalNumber{T},
-    x::Integer,
-)::RationalNumber where {T<:Integer}
+@check_undefined_form function Base.:^(r::RationalNumber{T}, x::Integer) where {T<:Integer}
     iszero(x) && return one(typeof(r))
     if x < 0
         iszero(r.num) && throw(
@@ -268,20 +216,14 @@ end
     end
 end
 
-@check_undefined_form function Base.:^(
-    r::RationalNumber{T},
-    x::YaReal,
-)::YaReal where {T<:Integer}
-    iszero(x) && return one(YaReal)
+@check_undefined_form function Base.:^(r::RationalNumber{T}, x::YaReal) where {T<:Integer}
+    iszero(x) && return one(x)
     r.num^x / r.den^x
 end
 
-@check_undefined_form function Base.:^(
-    x::YaReal,
-    r::RationalNumber{T},
-)::YaReal where {T<:Integer}
+@check_undefined_form function Base.:^(x::YaReal, r::RationalNumber{T}) where {T<:Integer}
     iszero(r) && return one(typeof(x))
-    isone(r) && return YaReal(x)
+    isone(r) && return x
     x ^ (r.num / r.den)
 end
 
@@ -295,26 +237,24 @@ function Base.:^(::Irrational{:ℯ}, r::RationalNumber{T}) where {T<:Integer}
 end
 
 """
-    //(num, den)
+    ⊘(num, den)
 
-Divide two integers or rational numbers, giving a [`Rational`](@ref) result.
+Construct or divide [`RationalNumber`](@ref) values (type with `\\oslash` + Tab).
+Avoids type piracy on `Base.://(::Integer, ::Integer)`.
 
 # Examples
 ```jldoctest
-julia> 3 // 5
+julia> 3 ⊘ 5
 3//5
 
-julia> (3 // 5) // (2 // 1)
+julia> (3 ⊘ 5) ⊘ (2 ⊘ 1)
 3//10
 ```
 """
-//(n::Integer, d::Integer) = RationalNumber(n, d)
-
-//(r::RationalNumber, x::Integer) = r / RationalNumber(x)
-
-//(x::Integer, r::RationalNumber) = RationalNumber(x) / r
-
-//(r₁::RationalNumber, r₂::RationalNumber) = r₁ / r₂
+⊘(n::Integer, d::Integer) = RationalNumber(n, d)
+⊘(r::RationalNumber, x::Integer) = r / RationalNumber(x)
+⊘(x::Integer, r::RationalNumber) = RationalNumber(x) / r
+⊘(r₁::RationalNumber, r₂::RationalNumber) = r₁ / r₂
 
 
 ## unary
@@ -325,10 +265,8 @@ julia> (3 // 5) // (2 // 1)
 ##
 ## Others
 ##
-numerator(x::Integer) = x
 numerator(r::RationalNumber{T}) where {T<:Integer} = r.num
 
-denominator(x::Integer) = one(x)
 denominator(r::RationalNumber{T}) where {T<:Integer} = r.den
 
 typemin(::Type{RationalNumber{T}}) where {T<:Signed} = RationalNumber(typemin(T), one(T))
@@ -340,7 +278,7 @@ Base.show(io::IO, r::RationalNumber{T}) where {T<:Integer} = print(io, "$(r.num)
 function read(s::IO, ::Type{RationalNumber{T}}) where {T<:Integer}
     r = read(s, T)
     i = read(s, T)
-    r//i
+    RationalNumber(r, i)
 end
 
 write(s::IO, r::RationalNumber) = write(s, numerator(r), denominator(r))
@@ -349,16 +287,18 @@ write(s::IO, r::RationalNumber) = write(s, numerator(r), denominator(r))
 ## Utils
 ##
 
-function _div_by_gcd(n::Integer, d::Integer)::Tuple{Integer,Integer}
+function _div_by_gcd(n::Integer, d::Integer)
     n, d = abs(n), abs(d)
     x = _gcd(n, d)
     abs(x) == 1 ? (n, d) : (div(n, x), div(d, x))
 end
 
-function _gcd(n::Integer, d::Integer)::Integer
-    """
-    Calculate gcd(n, d)
-    """
+"""
+    _gcd(n::Integer, d::Integer)
+
+Calculate the greatest common divisor of non-negative integers `n` and `d`.
+"""
+function _gcd(n::Integer, d::Integer)
     n, d = n < d ? (d, n) : (n, d)
     iszero(d) && return n
 
@@ -414,7 +354,7 @@ end
 #   end
 # end
 
-function promote_f_t(n::Signed)::Signed
+function promote_f_t(n::Signed)
     for (type_f, type_t) in zip(STYPES[1:(end-1)], STYPES[2:end])
         isa(n, type_f) && return type_t(n)
     end

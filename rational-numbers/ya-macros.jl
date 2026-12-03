@@ -1,55 +1,17 @@
-
-function resolve(arg1, arg2)
-    if typeof(arg1) == Expr && typeof(arg2) == Expr
-        (arg1.args[1], arg2.args[1])
-        #
-    elseif typeof(arg1) == Expr && typeof(arg2) == Symbol
-        (arg1.args[1], arg2)
-        #
-    elseif typeof(arg1) == Symbol && typeof(arg2) == Expr
-        (arg1, arg2.args[1])
-        #
-    elseif typeof(arg1) == Symbol && typeof(arg2) == Symbol
-        (arg1, arg2)
-    else
-        throw(ArgumentError("We should not end up here"))
+function grab__args(sig::Expr)
+    while sig.head === :where || sig.head === :(::)
+        sig = sig.args[1]
     end
-end
-
-function grab__args(fn_sign)
-    if typeof(fn_sign[1]) == Expr && typeof(fn_sign[end]) == Expr
-        local arg1, arg2 = fn_sign[1].args[1].args[2], fn_sign[1].args[1].args[3]
-        resolve(arg1, arg2)
-        #
-    elseif typeof(fn_sign[1]) == Expr
-        local arg1, arg2 = fn_sign[1].args[2], fn_sign[1].args[3]
-        resolve(arg1, arg2)
-        #
-    elseif typeof(fn_sign[1]) == Symbol
-        local arg1, arg2 = fn_sign[2], fn_sign[3]
-        resolve(arg1, arg2)
-    else
-        throw(ArgumentError("We should not end up here"))
-    end
+    sig.head === :call || throw(ArgumentError("Expected a function signature, got: $sig"))
+    arg_name(a) = a isa Expr && a.head === :(::) ? a.args[1] : a
+    return (arg_name(sig.args[2]), arg_name(sig.args[3]))
 end
 
 macro check_undefined_form(fn::Expr)
-    local fn_sign = fn.args[1].args
-    local r, x = grab__args(fn_sign) # these are the varnames in the target function (cannot be named otherwise)
+    local r, x = grab__args(fn.args[1])
     fn.args[2] = quote
-        iszero(r) && iszero(x) && throw(ArgumentError("Undefined form 0^0"))
+        Base.iszero($r) && Base.iszero($x) && throw(Base.ArgumentError("Undefined form 0^0"))
         $(fn.args[2])
     end
-    fn
+    return esc(fn)
 end
-
-# macro check_defined_to_power_one(fn::Expr)
-#   local fn_sign = fn.args[2].args
-#   println(">> fn_sign: ", fn_sign)
-#   local r, x =  grab__args(fn_sign)
-#   fn.args[2] = quote
-#     iszero(x) && return one(typeof(r))
-#     $(fn.args[2])
-#   end
-#   fn
-# end

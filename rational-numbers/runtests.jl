@@ -60,9 +60,9 @@ end
 
     for a = -3:3
         # @test RationalNumber(Float32(a)) == RationalNumber(a)
-        @test RationalNumber(a)//2 == a//2
-        @test a//RationalNumber(2) == a//2 # RationalNumber(a, 2)
-        @test a .// [-2, -1, 1, 2] == [-a//2, -a//1, a//1, a//2]
+        @test RationalNumber(a) ⊘ 2 == a ⊘ 2
+        @test a ⊘ RationalNumber(2) == a ⊘ 2 # RationalNumber(a, 2)
+        @test a .⊘ [-2, -1, 1, 2] == [-a ⊘ 2, -a ⊘ 1, a ⊘ 1, a ⊘ 2]
         # for b=-3:3, c=1:3
         #   @test b//(a+c*im) == b*a//(a^2+c^2)-(b*c//(a^2+c^2))*im
         #   for d=-3:3
@@ -229,14 +229,14 @@ end
         @test_throws ArgumentError RationalNumber(1, 2) / RationalNumber(0, 3)
 
 
-        @test RationalNumber(1, 2) // RationalNumber(2, 3) == RationalNumber(3, 4)
-        @test 3 // 4 == RationalNumber(3, 4)
+        @test RationalNumber(1, 2) ⊘ RationalNumber(2, 3) == RationalNumber(3, 4)
+        @test 3 ⊘ 4 == RationalNumber(3, 4)
 
-        @test 3 // RationalNumber(3, 4) == RationalNumber(4, 1)
-        @test RationalNumber(3, 4) // 3 == RationalNumber(1, 4)
-        @test RationalNumber(0, 4) // 3 == RationalNumber(0, 1)
+        @test 3 ⊘ RationalNumber(3, 4) == RationalNumber(4, 1)
+        @test RationalNumber(3, 4) ⊘ 3 == RationalNumber(1, 4)
+        @test RationalNumber(0, 4) ⊘ 3 == RationalNumber(0, 1)
 
-        @test_throws ArgumentError 3 // RationalNumber(0, 3)
+        @test_throws ArgumentError 3 ⊘ RationalNumber(0, 3)
     end
 end
 
@@ -298,7 +298,7 @@ end
 
     @test RationalNumber(1, 1) > RationalNumber(0, 1)
     @test RationalNumber(1, 1) ≥ RationalNumber(0, 1)
-    @test 1//1 + 2//3 > 1//1
+    @test 1 ⊘ 1 + 2 ⊘ 3 > 1 ⊘ 1
 
     @test 3 > RationalNumber(2, 3)
     @test 3.5 > RationalNumber(2, 3)
@@ -310,23 +310,23 @@ end
           RationalNumber(Int128(typemax(Int)) << 1, Int128(typemin(Int)) << 1)
     # NOTE: typemin(Int) << 1 == 0!
 
-    @test 1//1 == 1
-    @test 2//2 == 1
-    @test 1//1 == 1//1
-    @test 2//2 == 1//1
-    @test 2//4 == 3//6
-    @test 1//2 + 1//2 == 1
-    @test (-1)//3 == -(1//3)
-    @test 1//2 + 3//4 == 5//4
-    @test 1//3 * 3//4 == 1//4
-    @test 1//2 / 3//4 == 2//3
-    @test (-1//2) // (-2//5) == 5//4
-    @test (3 // 5) // (2 // 1) == 3//10
+    @test 1 ⊘ 1 == 1
+    @test 2 ⊘ 2 == 1
+    @test 1 ⊘ 1 == 1 ⊘ 1
+    @test 2 ⊘ 2 == 1 ⊘ 1
+    @test 2 ⊘ 4 == 3 ⊘ 6
+    @test 1 ⊘ 2 + 1 ⊘ 2 == 1
+    @test (-1) ⊘ 3 == -(1 ⊘ 3)
+    @test 1 ⊘ 2 + 3 ⊘ 4 == 5 ⊘ 4
+    @test 1 ⊘ 3 * 3 ⊘ 4 == 1 ⊘ 4
+    @test (1 ⊘ 2) / (3 ⊘ 4) == 2 ⊘ 3
+    @test (-1 ⊘ 2) ⊘ (-2 ⊘ 5) == 5 ⊘ 4
+    @test (3 ⊘ 5) ⊘ (2 ⊘ 1) == 3 ⊘ 10
 
-    @test_throws ArgumentError 1//0
-    @test_throws ArgumentError 5//0
-    @test_throws ArgumentError -1//0
-    @test_throws ArgumentError -7//0
+    @test_throws ArgumentError 1 ⊘ 0
+    @test_throws ArgumentError 5 ⊘ 0
+    @test_throws ArgumentError -1 ⊘ 0
+    @test_throws ArgumentError -7 ⊘ 0
 end
 
 # TODO add to problem spec
@@ -423,7 +423,8 @@ end
     @test RationalNumber(1, 2) == 0.5
     @test 0.5 == RationalNumber(1, 2)
 
-    # 6. Base.numerator / Base.denominator extension (not shadowing)
+    # 6. Base.numerator / Base.denominator extension (not shadowing) & no // type piracy
     @test Base.numerator(RationalNumber(2, 4)) == 1
     @test Base.denominator(RationalNumber(2, 4)) == 2
+    @test (1 // 2) isa Base.Rational
 end
