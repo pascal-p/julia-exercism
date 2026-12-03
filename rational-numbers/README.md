@@ -28,8 +28,28 @@ Your implementation of rational numbers should always be reduced to lowest terms
 
 Assume that the programming language you are using does not have an implementation of rational numbers.
 
-## Source
+## Lessons learned
 
+- **Hardware overflow checking (`Base.Checked` + `widen`):** Replaced ~90 lines of manual sign-checking overflow heuristics (`op_checked`, `sub_checked`, `_retry`) with `Base.Checked.{add,sub,mul}_with_overflow` + `widen`. Manual sign checks had missed `typemin(Int) * typemax(Int)` (whose wrapped `Int64` result is still negative), and also missed overflow in `/` and `<, ≤, >, ≥, ≠`.
+- **Negative runtime powers vs. `Base.literal_pow`:** Literal `r^(-3)` appeared to work because Julia lowers literal negative powers to `inv(r)^3`, hiding a `DomainError` when the exponent is a runtime variable `n = -3`. Using `m = x isa Base.BitSigned ? unsigned(-x) : -x` handles all negative powers (including `typemin`) cleanly.
+- **Avoiding type piracy & extending `Base` properly:**
+  - Removed `//(n::Integer, d::Integer)` (which hijacked Julia's built-in `Base.Rational` globally) and introduced the non-`Base` Unicode operator `⊘` (`\oslash`).
+  - Explicitly imported `Base: numerator, denominator` instead of shadowing them (and dropped redundant `Integer` methods).
+- **Type preservation & `promote` / `convert`:**
+  - Replaced `Base.one(Integer)` / hardcoded `0, 1` in `RationalNumber(x)`, `zero`, and `one` with `one(x)`, `zero(T)`, and `one(T)`.
+  - Replaced the `@eval` `STYPES` constructor loop (which missed non-adjacent pairs like `(Int8, Int32)`) with `RationalNumber(x::Integer, y::Integer) = RationalNumber(promote(x, y)...)`.
+  - Added `RationalNumber{T}(x::Integer)`, `RationalNumber{T}(r::RationalNumber)`, and `Base.convert(::Type{F}, r::RationalNumber) where {F<:AbstractFloat}` so `Base` handles mixed-type division and float equality (`RationalNumber(1, 2) == 0.5`) automatically.
+- **No abstract return-type annotations & proper macro hygiene:** Dropped abstract return annotations (`::Integer`, `::YaReal`, `::RationalNumber`, `::Signed`), moved docstrings above `function` definitions, fixed `Base.abs` (`x ∈ SIGNED_INT_LE64` value-vs-type bug), and updated `@check_undefined_form` in `ya-macros.jl` to unwrap `:where` / `:(::)` AST nodes and interpolate `$r` / `$x` with `esc(fn)`.
+
+## Interactive Notebook
+
+Launch the Pluto notebook from inside `rational-numbers/`:
+
+```bash
+julia --project=.. -e 'using Pluto; Pluto.run(notebook="./rational-numbers_pluto.jl")'
+```
+
+## Source
 Wikipedia [https://en.wikipedia.org/wiki/Rational_number](https://en.wikipedia.org/wiki/Rational_number)
 
 ## Version compatibility
