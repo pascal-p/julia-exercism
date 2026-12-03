@@ -70,8 +70,7 @@ for ix ∈ (1:(length(STYPES)-1))
 end
 
 RationalNumber{T}(x::Integer) where {T<:Integer} = RationalNumber(T(x), one(T))
-RationalNumber{T}(r::RationalNumber) where {T<:Integer} =
-    RationalNumber(T(r.num), T(r.den))
+RationalNumber{T}(r::RationalNumber) where {T<:Integer} = RationalNumber(T(r.num), T(r.den))
 
 ##
 ## Conversion & Promotion rules
@@ -119,8 +118,10 @@ end
 for op in (:<, :≤, :>, :≥, :≠)
     @eval begin
         ## rational only
+        # ($op)(r₁::RationalNumber, r₂::RationalNumber)::Bool =
+        #    ($op)(r₁.num * r₂.den, r₂.num * r₁.den)
         ($op)(r₁::RationalNumber, r₂::RationalNumber)::Bool =
-            ($op)(r₁.num * r₂.den, r₂.num * r₁.den)
+            ($op)(mul_checked(r₁.num, r₂.den), mul_checked(r₂.num, r₁.den))
 
         ## mix right
         ($op)(r::RationalNumber, x::Integer)::Bool = ($op)(r, RationalNumber(x))
@@ -175,39 +176,28 @@ function sub_checked(x::Integer, y::Integer)
         #else
         #  throw(ArgumentError("Not yet implemented for op - "))
     end
-
     r
 end
 
-function op_checked(op, x::Integer, y::Integer)::Integer
-    r::Integer = op(x, y)
+function op_checked(op, x::Integer, y::Integer)
+    """
+    • If both x, y are ≤ Int64: compute r_wide = op(Int128(x), Int128(y)).
+      • If r == r_wide → no overflow → return r (stays Int64).
+      • Else → overflow happened → return r_wide (exact Int128)!
+    • Else if both are Signed and neither is BigInt (i.e. at least one is Int128): compute r_wider = op(BigInt(x), BigInt(y)).
+      • If r == r_wider → no overflow → return r (stays Int128).
+      • Else → overflow happened → return r_wider (exact BigInt)!
+    • Else (BigInt): r is already exact → return r.
+    """
+    r = op(x, y)
 
-    if typeof(x) ∈ SIGNED_INT_LE64 && typeof(y) ∈ SIGNED_INT_LE64 && r == op(Int128(x), y) # y will be promoted
-        r  # no overflow for Int64
+    if typeof(x) ∈ SIGNED_INT_LE64 && typeof(y) ∈ SIGNED_INT_LE64
+        r_wide = op(Int128(x), Int128(y))
+        return r == r_wide ? r : r_wide
 
-    elseif typeof(x) ∈ subtypes(Signed) &&
-           typeof(y) ∈ subtypes(Signed) &&
-           r == op(BigInt(x), y)
-        r  # no overflow for Int128
-
-    elseif x > 0 && y > 0
-        r = _retry(op, r, x, y)
-
-    elseif x ≥ 0 && y < 0 || x < 0 && y ≥ 0  # no overflow expected for addition
-        if op == +
-            r
-        elseif op == *  # overflow possible for multiplication
-            r = r ≥ 0 ? _retry(op, r, x, y) : r    # was >
-        else
-            throw(MethodError("op $(op) not yet implemented"))
-        end
-
-    else
-        # x ≤ 0 && y ≤ 0 => overflow will wrap onto positive interval
-        if r ≥ 0  ## overflow!
-            typeof(r) == Int64 && (r = op(Int128(x), Int128(y)))
-            r ≥ 0 && typeof(r) == Int128 && (r = op(BigInt(x), BigInt(y)))
-        end
+    elseif x isa Signed && y isa Signed && !(x isa BigInt || y isa BigInt)
+        r_wider = op(BigInt(x), BigInt(y))
+        return r == r_wider ? r : r_wider
     end
     r
 end
@@ -225,7 +215,6 @@ function _retry(op, r::Integer, x::Integer, y::Integer)::Integer
     else
         # NOOP looks ok
     end
-
     r
 end
 
@@ -256,7 +245,8 @@ end
 
 function Base.:/(r₁::RationalNumber{T}, r₂::RationalNumber{T}) where {T<:Integer}
     r₂.num == 0 && throw(ArgumentError("[2] Denominator cannot be 0"))
-    RationalNumber(r₁.num * r₂.den, r₁.den * r₂.num)
+    # RationalNumber(r₁.num * r₂.den, r₁.den * r₂.num)
+    RationalNumber(mul_checked(r₁.num, r₂.den), mul_checked(r₁.den, r₂.num))
 end
 
 ## Power :^
