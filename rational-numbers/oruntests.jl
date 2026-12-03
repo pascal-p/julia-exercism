@@ -96,7 +96,8 @@ end
         @test mul_checked(typemax(Int), 1_000_000_000) ==
               Int128(typemax(Int)) * 1_000_000_000
 
-        @test mul_checked(typemin(Int), typemax(Int)) == Int128(typemin(Int) * typemax(Int))
+        @test mul_checked(typemin(Int), typemax(Int)) ==
+              Int128(typemin(Int)) * Int128(typemax(Int))
 
         @test mul_checked(typemin(Int), typemin(Int)) ==
               Int128(typemin(Int)) * Int128(typemin(Int))
