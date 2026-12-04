@@ -30,6 +30,19 @@ You can use `collect(1:10)` as a quick way to create a collection but remember t
 under the hood, collection returns an array so you can also just make an array
 explicitly by doing `my_array = [1, 2, 3, 4, 5]`. 
 
+## Lessons learned
+
+- **No `throws` typo / no artificial `VALID_OPS` whitelist:** Fixed `throws` (`UndefVarError`) by removing the hardcoded `VALID_OPS` check altogether and dispatching via `applicable(op, x, x) ? op(x, x) : op(x)` so both binary operators and unary functions work, while non-callables throw `MethodError`.
+- **No aliasing on empty collections:** Removed `isempty(ary) && return ary` so broadcasting `fn.(ary)` always returns a fresh collection.
+
+## Interactive Notebook
+
+Launch the Pluto notebook from inside `accumulate/`:
+
+```bash
+julia --project=.. -e 'using Pluto; Pluto.run(notebook="./accumulate_pluto.jl")'
+```
+
 ## Source
 
 Conversation with James Edward Gray II [https://twitter.com/jeg2](https://twitter.com/jeg2)

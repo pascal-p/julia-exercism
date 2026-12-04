@@ -53,3 +53,18 @@ end
     @test accumulate(collect(1:10), >) ==
           [false, false, false, false, false, false, false, false, false, false]
 end
+
+@testset "Edge Cases & Contracts" begin
+    # 1. Invalid operator must throw MethodError, never UndefVarError (`throws`)
+    @test_throws MethodError accumulate([1, 2], :not_an_op)
+
+    # 2. Empty collection must not alias input
+    let v = Int[]
+        @test accumulate(v, *) !== v
+    end
+
+    # 3. Ranges and unary functions
+    @test accumulate(1:4, +) == [2, 4, 6, 8]
+    @test accumulate(["a", "b"], uppercase) == ["A", "B"]
+    @test accumulate([1, 2, 3], x -> x^2 + 1) == [2, 5, 10]
+end
