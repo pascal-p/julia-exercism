@@ -60,9 +60,20 @@ If you now read along the zig-zag shape you can read the original message.
 
 * * * *
 
+## Lessons learned
+
+- **Validation order in `check_fn`:** Validate `rails ≤ 0` *before* early-returning on `isempty(msg) || rails > length(msg)` so `encode("", 0)` and `decode("", -2)` still throw `ArgumentError`.
+- **UTF-8 character indexing vs. byte indexing:** `String` indexing in Julia uses UTF-8 byte offsets; converting to `chars = collect(msg)` before indexing `1..n` prevents `StringIndexError` on multi-byte characters (e.g. `decode("éabc", 2)`).
+- **Generic signatures & macro hygiene (`@enc_dec_checker`):**
+  - Widened `String` / `Int` parameters to `AbstractString` / `Integer` (accepting `SubString`, `Int32`, etc.) and returned `String(msg)` on early exit for a consistent return type.
+  - Unwrapped `:where` / `:(::)` AST nodes so return-type annotations (`::String`, `::Bool`) are unnecessary, moved the docstring above `macro`, and returned `esc(fn)`.
+- **$O(n)$ string building & deduplication:**
+  - Replaced `foldl(..., init = [])` (`Vector{Any}`) + `join` in `encode` with a single typed comprehension `String([ch for row in rows for ch in row if ch != DEFL])`.
+  - Replaced $O(n^2)$ `string(msg, ...)` loop concatenation in `read_rails` with `IOBuffer` + `String(take!(buf))`.
+  - Unified `fill_incr` / `fill_decr` in `fill_rails` into `fillfn(ix, start_, end_; incr = 1)` and forwarded `defl` to `init_rows`.
+
 
 ## Source
-
 Wikipedia [https://en.wikipedia.org/wiki/Transposition_cipher#Rail_Fence_cipher](https://en.wikipedia.org/wiki/Transposition_cipher#Rail_Fence_cipher)
 
 ## Submitting Incomplete Solutions
