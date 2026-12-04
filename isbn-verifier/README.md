@@ -43,6 +43,26 @@ Now, it's even trickier since the check digit of an ISBN-10 may be 'X' (represen
 
 * Generate valid ISBN, maybe even from a given starting ISBN.
 
+## Lessons learned
+
+- **Explicit `::Type{T}` dispatch & extending `Base`:**
+  - `function isvalid(AbstractISBN, ...)` treated `AbstractISBN` as an untyped parameter name instead of `::Type{ISBN}` / `::Type{ISBN13}`, allowing `ISBN` and `ISBN13` to cross-validate.
+  - Explicitly `import Base: isvalid, show` to extend rather than shadow `Base` methods, and strip hyphens directly with `replace(isbn, '-' => "")` instead of fragile length whitelists.
+- **`AbstractString` interface contracts:**
+  - Define both `Base.iterate(iter::AbstractISBN)` and `Base.iterate(iter::AbstractISBN, i::Integer)` (explicit `i::Integer` avoids ambiguity with `Base.iterate(::AbstractString, ::Integer)`), plus `ncodeunits`, `codeunit`, `isvalid(iter, i)`, and `eltype(::Type{<:AbstractISBN}) = Char`.
+  - Fixed `Base.show` to read `isbn.value` instead of undefined `val`.
+- **Correct return types & zero-allocating character arithmetic:**
+  - Removed the wrong `::ISBN` return-type annotation on `build_isbn13_from_prefix` and returned `ISBN(...)` / `ISBN13(...)` explicitly.
+  - Replaced `split`/`join`/`foldl`/`parse(Int, ...)` with `ch - '0'` and `IOBuffer`, and stopped retrying `build_isbn10_from_prefix` when `check_digit == 0` (since `0` is a valid check digit).
+
+## Interactive Notebook
+
+Launch the Pluto notebook from inside `isbn-verifier/`:
+
+```bash
+julia --project=.. -e 'using Pluto; Pluto.run(notebook="./isbn-verifier_pluto.jl")'
+```
+
 ## Source
 
 Converting a string into a number and some basic processing utilizing a relatable real world example. [https://en.wikipedia.org/wiki/International_Standard_Book_Number#ISBN-10_check_digit_calculation](https://en.wikipedia.org/wiki/International_Standard_Book_Number#ISBN-10_check_digit_calculation)
