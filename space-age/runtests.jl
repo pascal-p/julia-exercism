@@ -32,3 +32,10 @@ end
 @testset "age on neptune" begin
     @test space_age_on_neptune(1821023456) ≡ 0.35
 end
+
+@testset "edge cases" begin
+    @test space_age_on_earth(1.0e9) ≡ 31.69
+    @test space_age_on_earth(0) ≡ 0.0
+    @test_throws DomainError space_age_on_earth(-1)
+    @test_throws ArgumentError space_age_on_earth(true)
+end

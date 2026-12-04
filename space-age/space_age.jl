@@ -1,24 +1,32 @@
-const EARTH_YEAR = 365.25
-const DAY_SEC = 86_400
-const YEAR_DUR = Dict{String,Real}(
-    "earth" => EARTH_YEAR,    # in days
-    "mercury" => 0.2408467 * EARTH_YEAR,
-    "venus" => 0.61519726 * EARTH_YEAR,
-    "mars" => 1.8808158 * EARTH_YEAR,
-    "jupiter" => 11.862615 * EARTH_YEAR,
-    "saturn" => 29.447498 * EARTH_YEAR,
-    "uranus" => 84.016846 * EARTH_YEAR,
-    "neptune" => 164.79132 * EARTH_YEAR,
+const EARTH_YEAR_SEC = 365.25 * 86_400
+
+const ORBITAL_PERIODS = (
+    earth = 1.0,
+    mercury = 0.2408467,
+    venus = 0.61519726,
+    mars = 1.8808158,
+    jupiter = 11.862615,
+    saturn = 29.447498,
+    uranus = 84.016846,
+    neptune = 164.79132,
 )
 
-for key ∈ keys(YEAR_DUR)
-    fname = Symbol("space_age_on_$(key)")
+for (planet, ratio) in pairs(ORBITAL_PERIODS)
+    fname = Symbol("space_age_on_", planet)
+    planet_year_sec = ratio * EARTH_YEAR_SEC
+
+    doc = """
+        $(fname)(sec::Real)
+
+    Return the age in $(planet) years corresponding to `sec` Earth seconds,
+    rounded to 2 decimal places.
+    """
 
     @eval begin
-        function $(fname)(sec::Integer)::Real
-            d = sec / DAY_SEC
-            round(d / YEAR_DUR[$(key)]; digits = 2)
+        @doc $doc function $(fname)(sec::Real)
+            sec isa Bool && throw(ArgumentError("seconds cannot be a Bool"))
+            sec < 0 && throw(DomainError(sec, "seconds must be non-negative"))
+            round(sec / $planet_year_sec; digits = 2)
         end
-
     end
 end
