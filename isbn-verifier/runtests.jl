@@ -215,3 +215,22 @@ end
     # we cannot use X for ISBN13
     @test_throws ArgumentError build_isbn13_from_prefix("0X")
 end
+
+@testset "Edge Cases & Contracts" begin
+    # 1. Type-specific validation (ISBN vs ISBN13 must not cross-validate)
+    @test !Base.isvalid(ISBN, "9780306406157")
+    @test !Base.isvalid(ISBN13, "3-598-21508-8")
+    @test Base.isvalid(ISBN, "3-598215088")
+    @test Base.isvalid(ISBN, SubString("3598215088", 1, 10))
+
+    # 2. build_isbn13_from_prefix must return ISBN13, and build_isbn10_from_prefix must return ISBN
+    @test build_isbn10_from_prefix("023145678") isa ISBN
+    @test build_isbn13_from_prefix("667678999") isa ISBN13
+
+    # 3. AbstractString / iteration / show contracts
+    let r = isbn"3-598-21508-8"
+        @test eltype(r) === Char
+        @test collect(r) == collect("3598215088")
+        @test sprint(Base.show, r) == "3-598-21508-8"
+    end
+end
