@@ -169,3 +169,35 @@ end
         @test_throws ArgumentError score(game)
     end
 end
+
+@testset "Edge Cases & Contracts" begin
+    @testset "rolling after open 10th frame" begin
+        game = roll_new_game([fill(0, 18); 3; 4])
+        @test_throws ArgumentError roll!(game, 5)
+    end
+
+    @testset "cannot roll a 2nd bonus roll after a spare even if 1st bonus is 10" begin
+        game = roll_new_game([fill(0, 18); 7; 3; 10])
+        @test_throws ArgumentError roll!(game, 5)
+    end
+
+    @testset "(0, 10) is a spare, not a strike" begin
+        game = roll_new_game([0, 10, 5, 3, fill(0, 16)...])
+        @test score(game) == SType(23)
+    end
+
+    @testset "generic Integer rolls and mutating return value" begin
+        game = BowlingGame()
+        @test roll!(game, Int32(5)) === game
+        @test roll!(game, UInt8(3)) === game
+        @test_throws ArgumentError roll!(game, true)
+    end
+
+    @testset "score does not mutate game state" begin
+        game = roll_new_game([fill(0, 18); 10; 5])
+        @test_throws ArgumentError score(game)
+        # Should still accept the 2nd bonus roll and score 18!
+        roll!(game, 3)
+        @test score(game) == SType(18)
+    end
+end
