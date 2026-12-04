@@ -79,10 +79,11 @@ end
 init_rows(n::Integer, rails::Integer) = [fill('.', n) for _ = 1:rails]
 
 function repl_placeholder!(msg, rows, rails)
+    chars = collect(msg)
     lix = 1
     for r ∈ 1:rails, ix ∈ 1:length(rows[r])
         if rows[r][ix] == '?'
-            rows[r][ix] = msg[lix]
+            rows[r][ix] = chars[lix]
             lix += 1
         end
     end
@@ -110,13 +111,14 @@ function read_rails(rows, rails::Integer)
 end
 
 function fill_rails(msg::AbstractString, rails::Integer; defl = DEFL)
-    n = length(msg)
+    chars = collect(msg)
+    n = length(chars)
     rows = init_rows(n, rails)
 
     fill_incr = function (ix)
         s, e = 1, rails
         for r ∈ s:e
-            rows[r][ix] = msg[ix] # side-effect rows for fill_decr
+            rows[r][ix] = chars[ix] # side-effect rows for fill_decr
             ix += 1
             ix > n && break
         end
@@ -126,7 +128,7 @@ function fill_rails(msg::AbstractString, rails::Integer; defl = DEFL)
     fill_decr = function (ix)
         s, e = rails - 1, 2
         for r ∈ s:-1:e
-            rows[r][ix] = msg[ix] # side-effect rows for fill_incr
+            rows[r][ix] = chars[ix] # side-effect rows for fill_incr
             ix += 1
             ix > n && break
         end

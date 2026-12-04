@@ -87,6 +87,6 @@ end
     @test decode("éa", 2) == "éa"
 
     # 3. Generic AbstractString & Integer arguments
-    @test encode(SubString("HELLO", 1, 4), 2) == "HLOE"
-    @test decode(SubString("HLOE", 1, 4), Int32(2)) == "HELL"
+    @test encode(SubString("HELLO", 1, 4), 2) == "HLEL"
+    @test decode(SubString("HLEL", 1, 4), Int32(2)) == "HELL"
 end
