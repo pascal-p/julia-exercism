@@ -27,7 +27,8 @@ end
 end
 
 @testset "square" begin
-    @test accumulate(collect(1:10), ^) == [1, 4, 27, 256, 3125, 46656, 823543, 16777216, 387420489, 10000000000]
+    @test accumulate(collect(1:10), ^) ==
+          [1, 4, 27, 256, 3125, 46656, 823543, 16777216, 387420489, 10000000000]
 end
 
 @testset "arithmetic shift" begin
@@ -41,9 +42,14 @@ end
 end
 
 @testset "relational operators" begin
-    @test accumulate(collect(1:10), ==) == [true, true, true, true, true, true, true, true, true, true]
-    @test accumulate(collect(1:10), ≤) == [true, true, true, true, true, true, true, true, true, true]
-    @test accumulate(collect(1:10), ≥) == [true, true, true, true, true, true, true, true, true, true]
-    @test accumulate(collect(1:10), <) == [false, false, false, false, false, false, false, false, false, false]
-    @test accumulate(collect(1:10), >) == [false, false, false, false, false, false, false, false, false, false]
+    @test accumulate(collect(1:10), ==) ==
+          [true, true, true, true, true, true, true, true, true, true]
+    @test accumulate(collect(1:10), ≤) ==
+          [true, true, true, true, true, true, true, true, true, true]
+    @test accumulate(collect(1:10), ≥) ==
+          [true, true, true, true, true, true, true, true, true, true]
+    @test accumulate(collect(1:10), <) ==
+          [false, false, false, false, false, false, false, false, false, false]
+    @test accumulate(collect(1:10), >) ==
+          [false, false, false, false, false, false, false, false, false, false]
 end

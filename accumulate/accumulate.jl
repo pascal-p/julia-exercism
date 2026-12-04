@@ -1,12 +1,11 @@
-const VALID_OPS = [+, -, *, /, \, ^, %, ==, ≤, ≥, <, >,
-                   <<, >>]
+const VALID_OPS = [+, -, *, /, \, ^, %, ==, ≤, ≥, <, >, <<, >>]
 
 function accumulate(ary, op)
-  isempty(ary) && return ary
+    isempty(ary) && return ary
 
-  op ∉ VALID_OPS && throws(ArgumentError("operator not supported"))
+    op ∉ VALID_OPS && throws(ArgumentError("operator not supported"))
 
-  λ = x -> op(x, x)
+    λ = x -> op(x, x)
 
-  return λ.(ary)
+    return λ.(ary)
 end
