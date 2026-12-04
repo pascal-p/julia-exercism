@@ -61,7 +61,7 @@ end
 ## internals
 ##
 
-init_rows(n::Integer, rails::Integer) = [fill('.', n) for _ = 1:rails]
+init_rows(n::Integer, rails::Integer; defl = DEFL) = [fill(defl, n) for _ = 1:rails]
 
 function repl_placeholder!(msg, rows, rails)
     chars = collect(msg)
@@ -98,27 +98,19 @@ end
 function fill_rails(msg::AbstractString, rails::Integer; defl = DEFL)
     chars = collect(msg)
     n = length(chars)
-    rows = init_rows(n, rails)
+    rows = init_rows(n, rails; defl)
 
-    fill_incr = function (ix)
-        s, e = 1, rails
-        for r ∈ s:e
-            rows[r][ix] = chars[ix] # side-effect rows for fill_decr
+    fillfn = function (ix, start_, end_; incr = 1)
+        for r ∈ start_:incr:end_
+            rows[r][ix] = chars[ix]
             ix += 1
             ix > n && break
         end
         ix
     end
 
-    fill_decr = function (ix)
-        s, e = rails - 1, 2
-        for r ∈ s:-1:e
-            rows[r][ix] = chars[ix] # side-effect rows for fill_incr
-            ix += 1
-            ix > n && break
-        end
-        ix
-    end
+    fill_incr(ix) = fillfn(ix, 1, rails)
+    fill_decr(ix) = fillfn(ix, rails - 1, 2; incr = -1)
 
     @loop(n, fill_incr, fill_decr)
     rows
