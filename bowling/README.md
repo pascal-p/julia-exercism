@@ -62,6 +62,18 @@ support two operations:
 * `score(): int` is called only at the very end of the game.  It
   returns the total score for that game.
 
+## Lessons learned
+
+- **Option B (`bowling_v1.jl` — `PairNInt` frame pairs + state stack):**
+  - **Avoiding globals & type piracy:** Made `NInt`, `PairNInt`, `SType`, and `ZERO` `const`, and replaced `import Base: sum` / `sum(::PairNInt)` with a local `pair_sum` helper.
+  - **Strike vs. spare classification:** `isstrike` must check `pair.first == 10` only (not `first == 0 && second == 10`), and `isspare` must check `!isstrike(pair) && pair_sum(pair) == 10` so `(0, 10)` is scored as a spare, not a strike.
+  - **10th-frame & bonus-roll boundaries:** Rejecting extra rolls requires checking both `isspare`/`isstrike` on frame 10 (including open non-zero 10th frames like `(3, 4)` and spare + `10` bonus).
+  - **Pure `score(game)` & mutating `roll!`:** `score(game)` must never mutate `game.pair`/`game.ix` (especially before throwing on incomplete games), and `roll!` should accept `pins::Integer` (rejecting `Bool`) and return `game`.
+- **Option A (`bowling.jl` — flat `rolls::Vector{SType}` + explicit state machine):**
+  - Storing raw validated rolls in `rolls::Vector{UInt16}` and tracking `(frame, first_roll, bonus_left, done)` eliminates fake 11th/12th `Pair` frames, `Union{Integer,Nothing}` boxing, and the `Vector{String}` state stack.
+  - `score(game)` reduces to a zero-allocation, non-mutating 10-frame loop (`rolls[ix] == 10` → `+ rolls[ix+1] + rolls[ix+2]`, spare → `+ rolls[ix+2]`, open → `+ rolls[ix+1]`).
+
 ### Based on
 
 The Bowling Game Kata at but UncleBob - http://butunclebob.com/ArticleS.UncleBob.TheBowlingGameKata
+
