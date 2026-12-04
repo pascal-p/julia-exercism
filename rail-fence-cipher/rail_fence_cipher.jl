@@ -44,15 +44,11 @@ macro enc_dec_checker(fn::Expr)
 end
 
 @enc_dec_checker function encode(msg::AbstractString, rails::Integer)
-    ## 1 - check msg, rails, distribute the chars on the rails
-    rows = replace(msg, NON_LETTERS => "") |> msg -> fill_rails(msg, rails)
+    ## 1 - strip non-alphanumerics and distribute chars across rails
+    rows = fill_rails(replace(msg, NON_LETTERS => ""), rails)
 
-    ## 2 - get the non '.' chars from a row(rail)
-    λ(r) = filter(ch -> ch != DEFL, rows[r])
-
-    ## 3 - accumulate all chars in one array and stringify
-    foldl((a, jx) -> (push!(a, λ(jx)...); a), collect(1:rails); init = []) |>
-    a -> join(a, "")
+    ## 2 - collect non-placeholder chars row by row into a String
+    String([ch for row ∈ rows for ch ∈ row if ch != DEFL])
 end
 
 @enc_dec_checker function decode(msg::AbstractString, rails::Integer)
@@ -81,11 +77,11 @@ end
 
 function read_rails(rows, rails::Integer)
     n = length(rows[1]) ## Assume all rails have same lengths
-    msg = ""
+    buf = IOBuffer()
 
     readfn = function (ix, start_, end_; incr = 1)
         for r ∈ start_:incr:end_
-            msg = string(msg, rows[r][ix])
+            write(buf, rows[r][ix])
             ix += 1
             ix > n && break
         end
@@ -96,7 +92,7 @@ function read_rails(rows, rails::Integer)
     read_decr(ix) = readfn(ix, rails - 1, 2; incr = -1)
 
     @loop(n, read_incr, read_decr)
-    msg
+    String(take!(buf))
 end
 
 function fill_rails(msg::AbstractString, rails::Integer; defl = DEFL)
