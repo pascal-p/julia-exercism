@@ -90,3 +90,4 @@ end
     @test encode(SubString("HELLO", 1, 4), 2) == "HLEL"
     @test decode(SubString("HLEL", 1, 4), Int32(2)) == "HELL"
 end
+g

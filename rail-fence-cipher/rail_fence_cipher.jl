@@ -14,47 +14,36 @@ macro loop(n, incr_fn, decr_fn)
     end
 end
 
-function check_fn(msg::AbstractString, rails::Integer)::Bool
+function check_fn(msg::AbstractString, rails::Integer)
     rails ≤ 0 && throw(ArgumentError("rails should be strictly positive - got: $(rails)"))
     rails == 1 && return false
     (isempty(msg) || rails > length(msg)) && return false
     true
 end
 
-macro enc_dec_checker(fn)
-    """
-    Aim: inject check_fn function to check whether the given args are acceptable
-         (which raises an exception if not)
+"""
+    @enc_dec_checker fn
 
-    With: @enc_dec_checker function encode(msg::String, rails::Int)::String
-    We have the following:
-
-      fn.args[1]                         == encode(msg::String, rails::Int)::String
-      fn.args[1].args[1]                 == encode(plain::AbstractString, rails::Int)
-      fn.args[1].args[2]                 == String
-      fn.args[1].args[1].args[1]         == encode
-      fn.args[1].args[1].args[2]         == msg::String,
-      fn.args[1].args[1].args[3]         == rails::Int
-      fn.args[2]                         == whole body of fn
-    """
-    if typeof(fn) == Expr
-        ## extract var and build checker
-        local msg = fn.args[1].args[1].args[2].args[1]
-        local rails = fn.args[1].args[1].args[3].args[1]
-
-        ## Inject checker in body of wrapped function
-        fn.args[2] = :(
-            begin
-                check_fn($(msg), $(rails)) || (return $(msg))
-                $(fn.args[2])
-            end
-        )
+Inject `check_fn` validation at the start of `fn(msg, rails)` so invalid `rails`
+throw `ArgumentError` and trivial cases (`rails == 1`, empty, or `rails > length(msg)`)
+return `String(msg)` immediately.
+"""
+macro enc_dec_checker(fn::Expr)
+    sig = fn.args[1]
+    while sig.head === :where || sig.head === :(::)
+        sig = sig.args[1]
     end
+    arg_name(a) = a isa Expr && a.head === :(::) ? a.args[1] : a
+    msg, rails = arg_name(sig.args[2]), arg_name(sig.args[3])
 
-    return fn
+    fn.args[2] = quote
+        check_fn($msg, $rails) || return String($msg)
+        $(fn.args[2])
+    end
+    return esc(fn)
 end
 
-@enc_dec_checker function encode(msg::AbstractString, rails::Integer)::String
+@enc_dec_checker function encode(msg::AbstractString, rails::Integer)
     ## 1 - check msg, rails, distribute the chars on the rails
     rows = replace(msg, NON_LETTERS => "") |> msg -> fill_rails(msg, rails)
 
@@ -66,7 +55,7 @@ end
     a -> join(a, "")
 end
 
-@enc_dec_checker function decode(msg::AbstractString, rails::Integer)::String
+@enc_dec_checker function decode(msg::AbstractString, rails::Integer)
     ## fill with placeholder, and replace it
     fill_rails("?" ^ length(msg), rails) |>
     rows -> repl_placeholder!(msg, rows, rails) |> rows -> read_rails(rows, rails)
