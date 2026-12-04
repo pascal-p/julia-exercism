@@ -14,10 +14,10 @@ macro loop(n, incr_fn, decr_fn)
     end
 end
 
-function check_fn(msg::String, rails::Int)::Bool
-    rails == 1 && return false
-    (length(msg) == 0 || rails > length(msg)) && return false
+function check_fn(msg::AbstractString, rails::Integer)::Bool
     rails ≤ 0 && throw(ArgumentError("rails should be strictly positive - got: $(rails)"))
+    rails == 1 && return false
+    (isempty(msg) || rails > length(msg)) && return false
     true
 end
 
@@ -54,7 +54,7 @@ macro enc_dec_checker(fn)
     return fn
 end
 
-@enc_dec_checker function encode(msg::String, rails::Int)::String
+@enc_dec_checker function encode(msg::AbstractString, rails::Integer)::String
     ## 1 - check msg, rails, distribute the chars on the rails
     rows = replace(msg, NON_LETTERS => "") |> msg -> fill_rails(msg, rails)
 
@@ -66,7 +66,7 @@ end
     a -> join(a, "")
 end
 
-@enc_dec_checker function decode(msg::String, rails::Int)::String
+@enc_dec_checker function decode(msg::AbstractString, rails::Integer)::String
     ## fill with placeholder, and replace it
     fill_rails("?" ^ length(msg), rails) |>
     rows -> repl_placeholder!(msg, rows, rails) |> rows -> read_rails(rows, rails)
@@ -76,7 +76,7 @@ end
 ## internals
 ##
 
-init_rows(n::Int, rails::Int) = [fill('.', n) for _ = 1:rails]
+init_rows(n::Integer, rails::Integer) = [fill('.', n) for _ = 1:rails]
 
 function repl_placeholder!(msg, rows, rails)
     lix = 1
@@ -89,7 +89,7 @@ function repl_placeholder!(msg, rows, rails)
     rows
 end
 
-function read_rails(rows, rails::Int)
+function read_rails(rows, rails::Integer)
     n = length(rows[1]) ## Assume all rails have same lengths
     msg = ""
 
@@ -109,21 +109,9 @@ function read_rails(rows, rails::Int)
     msg
 end
 
-function fill_rails(msg::String, rails::Int; defl = DEFL)
+function fill_rails(msg::AbstractString, rails::Integer; defl = DEFL)
     n = length(msg)
     rows = init_rows(n, rails)
-
-    # fillfn = function(ix, start_, end_; incr=1)
-    #   for r ∈ start_:incr:end_
-    #     rows[r][ix] = msg[ix]
-    #     ix += 1
-    #     ix > n && break
-    #   end
-    #   ix
-    # end
-
-    # fill_incr(ix) = fillfn(ix, 1, rails)
-    # fill_decr(ix) = fillfn(ix, rails - 1, 2; init = -1)
 
     fill_incr = function (ix)
         s, e = 1, rails

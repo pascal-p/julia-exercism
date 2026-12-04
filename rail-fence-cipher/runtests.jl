@@ -74,3 +74,19 @@ end
         @test decode(encode(msg, rails), rails) == msg
     end
 end
+
+@testset "Edge Cases & Contracts" begin
+    # 1. Non-positive rails must throw ArgumentError even for empty messages
+    @test_throws ArgumentError encode("", 0)
+    @test_throws ArgumentError encode("", -2)
+    @test_throws ArgumentError decode("", 0)
+    @test_throws ArgumentError decode("", -2)
+
+    # 2. Unicode strings (multi-byte UTF-8 characters)
+    @test decode("éabc", 2) == "ébac"
+    @test decode("éa", 2) == "éa"
+
+    # 3. Generic AbstractString & Integer arguments
+    @test encode(SubString("HELLO", 1, 4), 2) == "HLOE"
+    @test decode(SubString("HLOE", 1, 4), Int32(2)) == "HELL"
+end
