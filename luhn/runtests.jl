@@ -61,3 +61,11 @@ end
     end
 
 end
+
+@testset "edge cases" begin
+    @test !luhn("")
+    @test !luhn("   ")
+    @test !luhn("０５９")
+    @test luhn(SubString("xx059yy", 3, 5))
+    @test @allocated(luhn("4539 3195 0343 6467")) == 0
+end

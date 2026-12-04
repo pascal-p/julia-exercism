@@ -64,6 +64,20 @@ Sum the digits
 
 57 is not evenly divisible by 10, so this number is not valid.
 
+## Lessons learned
+
+- **Zero-allocation right-to-left pass:** Replaced `replace` + `split` + `foldl(..., init = [0, 0])` + `parse(Int, ...)` with a single `for ch in Iterators.reverse(str)` loop using `ch - '0'` (`@allocated(luhn(...)) == 0` bytes).
+- **ASCII digit check & `SubString` support:** `'0' <= ch <= '9'` rejects non-digits (including Unicode fullwidth digits like `'０'`) in constant time, and `AbstractString` supports `SubString` inputs without copying.
+- **Docstring & return-type conventions:** Placed the docstring above `function luhn(str::AbstractString)` and omitted the redundant `::Bool` return-type annotation.
+
+## Interactive Notebook
+
+Launch the Pluto notebook from inside `luhn/`:
+
+```bash
+julia --project=.. -e 'using Pluto; Pluto.run(notebook="./luhn_pluto.jl")'
+```
+
 ## Source
 
 The Luhn Algorithm on Wikipedia [http://en.wikipedia.org/wiki/Luhn_algorithm](http://en.wikipedia.org/wiki/Luhn_algorithm)
