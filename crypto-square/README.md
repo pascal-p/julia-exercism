@@ -89,6 +89,18 @@ please see [Running the Tests](http://exercism.io/tracks/julia/tests).
 
 J Dalbey's Programming Practice problems [http://users.csc.calpoly.edu/~jdalbey/103/Projects/ProgrammingPractice.html](http://users.csc.calpoly.edu/~jdalbey/103/Projects/ProgrammingPractice.html)
 
+## Lessons learned
+- **Guarding Empty Input After Normalization:** Checking `length(plain_txt) == 0` *before* normalizing caused whitespace/punctuation-only inputs (`"   "`, `"...!@#"`) to crash with `BoundsError` on `chunks[end]`. Checking `n == 0` *after* `normalize_src` handles them cleanly.
+- **Exact Integer Rectangle Dimensions (`isqrt`):** Using `(1.0 + √(1 + 4n)) / 2.0` overshot by `+1` on every rectangular $n = k(k + 1)$ (`2`, `6`, `12`, `56`, …). Computing `s = isqrt(n)` and checking `s * s ≥ n` / `s * (s + 1) ≥ n` is exact, branch-minimal, and free of floating-point rounding.
+- **Direct Column Transposition via `IOBuffer`:** Writing normalized ASCII characters into `IOBuffer` (no regex) and emitting column `col` via `idx = col + row * c` directly into a second `IOBuffer(; sizehint = c * r + c - 1)` eliminates row-slicing off-by-one bugs (`ix + r` vs `ix + c - 1`), boxed `Vector{AbstractString}`, quadratic `foldl`, and `join`.
+- **Docstring Placement & Concrete Signatures:** Placing `"""..."""` *above* `function` definitions (not inside the body) attaches them to `?cipher_text`, and omitting abstract return-type annotations keeps signatures clean and type-stable.
+
 ## Submitting Incomplete Solutions
 
 It's possible to submit an incomplete solution so you can see how others have completed the exercise.
+
+## Interactive Notebook
+Launch the Pluto notebook from inside `crypto-square/`:
+```bash
+julia --project=.. -e 'using Pluto; Pluto.run(notebook="./crypto-square_pluto.jl")'
+```
