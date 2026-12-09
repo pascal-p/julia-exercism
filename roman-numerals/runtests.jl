@@ -33,7 +33,7 @@ samples = Dict(
     2010 => "MMX",
     2017 => "MMXVII",
     2999 => "MMCMXCIX",
-    3000 => "MMM"
+    3000 => "MMM",
 )
 
 @testset "convert $sample[1] to roman numeral" for sample in samples
@@ -46,28 +46,56 @@ end
 end
 
 @testset "convert 100 number" begin
-  spec = [(100, "C"), (200, "CC"), (300, "CCC"), (400, "CD"), (500, "D"),
-          (600, "DC"), (700, "DCC"), (800, "DCCC"), (900, "CM")]
+    spec = [
+        (100, "C"),
+        (200, "CC"),
+        (300, "CCC"),
+        (400, "CD"),
+        (500, "D"),
+        (600, "DC"),
+        (700, "DCC"),
+        (800, "DCCC"),
+        (900, "CM"),
+    ]
 
-  for (num, rom) in spec
-    @test to_roman(num) == rom
-  end
+    for (num, rom) in spec
+        @test to_roman(num) == rom
+    end
 end
 
 @testset "convert 10 to 20 number" begin
-  spec = [(10, "X"), (11, "XI"), (12, "XII"), (13, "XIII"), (14, "XIV"),
-          (15, "XV"), (16, "XVI"), (17, "XVII"), (18, "XVIII"), (19, "XIX")]
+    spec = [
+        (10, "X"),
+        (11, "XI"),
+        (12, "XII"),
+        (13, "XIII"),
+        (14, "XIV"),
+        (15, "XV"),
+        (16, "XVI"),
+        (17, "XVII"),
+        (18, "XVIII"),
+        (19, "XIX"),
+    ]
 
-  for (num, rom) in spec
-    @test to_roman(num) == rom
-  end
+    for (num, rom) in spec
+        @test to_roman(num) == rom
+    end
 end
 
 @testset "convert all 10 number" begin
-  spec = [(10, "X"), (20, "XX"), (30, "XXX"), (40, "XL"), (50, "L"),
-          (60, "LX"), (70, "LXX"), (80, "LXXX"), (90, "XC")]
+    spec = [
+        (10, "X"),
+        (20, "XX"),
+        (30, "XXX"),
+        (40, "XL"),
+        (50, "L"),
+        (60, "LX"),
+        (70, "LXX"),
+        (80, "LXXX"),
+        (90, "XC"),
+    ]
 
-  for (num, rom) in spec
-    @test to_roman(num) == rom
-  end
+    for (num, rom) in spec
+        @test to_roman(num) == rom
+    end
 end
