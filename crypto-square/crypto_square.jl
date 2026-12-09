@@ -1,12 +1,11 @@
+"""
+   cipher_text("If man was meant to stay on the ground, nature would have given us roots.")
+   == 'imtgtdes fearuhn  mayorau  anouevs  ntnnwer  wttdogo  aohnuio  ssealvt '
+"""
 function cipher_text(plain_txt::AbstractString; sep::Char = ' ')::AbstractString
-    """
-      cipher_text("If man was meant to stay on the ground, nature would have given us roots.")
-
-      == 'imtgtdes fearuhn  mayorau  anouevs  ntnnwer  wttdogo  aohnuio  ssealvt '
-    """
-    length(plain_txt) == 0 && (return "")
-
     norm_txt, n = normalize_src(plain_txt)
+    isempty(norm_txt) && (return "")
+
     r, c = square_coeff(n)
 
     segment_txt(norm_txt, c, r, n; sep = sep) |> chunks -> cipher_txt(chunks, c; sep = sep)
@@ -20,10 +19,12 @@ function normalize_src(plain_txt::AbstractString)::Tuple{AbstractString,Int}
 end
 
 function square_coeff(n::Int)::Tuple{Int,Int}
-    r = floor(Int, (1.0 + √(1 + 4n)) / 2.0)
-    c = r * r ≥ n ? r : r + 1
+    s = isqrt(n)
+    (c, r) = (0, 0)
+    for (c_, r_) ∈ ((s, s), (s + 1, s), (s + 1, s + 1))
+        c_ * r_ ≥ n && ((c, r) = (c_, r_); break)
+    end
 
-    @assert c * r ≥ n
     (r, c)
 end
 
@@ -34,13 +35,7 @@ function segment_txt(
     n::Int;
     sep::Char = ' ',
 )::Vector{AbstractString}
-    ## Alt: allocate array first... then fill
-    # chunks, jx = Vector{AbstractString}(undef, r), 1
-    # for ix in 1:c:n
-    #   chunks[jx] = norm_txt[ix:min(ix + r, n)]
-    #   jx += 1
-    # end
-    chunks = [norm_txt[ix:min(ix+r, n)] for ix = 1:c:n]
+    chunks = [norm_txt[ix:min(ix+c-1, n)] for ix = 1:c:n]
 
     if length(sep) > 0
         llc = length(chunks[end])

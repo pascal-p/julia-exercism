@@ -44,4 +44,19 @@ include("crypto_square.jl")
     end
 end
 
+@testset "edge cases: punctuation-only, square_coeff, README example, SubString" begin
+    @test cipher_text("   ") == ""
+    @test cipher_text("...!@#") == ""
+    @test cipher_text(
+        "If man was meant to stay on the ground, god would have given us roots.",
+    ) == "imtgdvs fearwer mayoogo anouuio ntnnlvt wttddes aohghn  sseoau "
+    @test cipher_text(SubString("This is fun! extra", 1, 12)) == "tsf hiu isn"
+    @test cipher_text("This is fun!") isa String
+    @test cipher_text("café!") == "cf a "
+    @test square_coeff(2) == (1, 2)
+    @test square_coeff(6) == (2, 3)
+    @test square_coeff(12) == (3, 4)
+    @test square_coeff(56) == (7, 8)
+end
+
 # decriphering
