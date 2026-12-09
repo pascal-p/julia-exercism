@@ -43,6 +43,18 @@ end
 @testset "error handling" begin
     @test_throws ErrorException to_roman(0)
     @test_throws ErrorException to_roman(-2017)
+    @test_throws ErrorException to_roman(4000)
+    @test_throws MethodError to_roman(1.5)
+    @test_throws ArgumentError to_roman(true)
+end
+
+@testset "upper range (3001..3999) & Integer subtypes" begin
+    @test to_roman(3001) == "MMMI"
+    @test to_roman(3888) == "MMMDCCCLXXXVIII"
+    @test to_roman(3999) == "MMMCMXCIX"
+    @test to_roman(Int32(1990)) == "MCMXC"
+    @test to_roman(UInt8(42)) == "XLII"
+    @test to_roman(BigInt(2008)) == "MMVIII"
 end
 
 @testset "convert 100 number" begin
