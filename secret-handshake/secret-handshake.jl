@@ -1,52 +1,34 @@
-const SEC_HSHAKE_CODE = Dict{Int,String}(
-    1 => "wink",
-    2 => "double blink",
-    4 => "close your eyes",
-    8 => "jump",
-    16 => "reverse",
-)
-const BASE = sort(collect(keys(SEC_HSHAKE_CODE)), rev = true)
+const ACTIONS = ("wink", "double blink", "close your eyes", "jump")
 
+secret_handshake(_::Bool) = throw(ArgumentError("Not implemented for boolean"))
+
+"""
+    secret_handshake(code::Integer)
+
+Decode the lowest 5 bits of a non-negative integer `code` into a `Vector{String}`
+of secret handshake actions:
+- bit 0 (`1`): `"wink"`
+- bit 1 (`2`): `"double blink"`
+- bit 2 (`4`): `"close your eyes"`
+- bit 3 (`8`): `"jump"`
+- bit 4 (`16`): reverse the action order
+
+Throws `ArgumentError` for negative integers, `Bool`, or non-integer inputs.
+"""
 function secret_handshake(code::Integer)
     code < 0 && throw(ArgumentError("code $(code) must be a non negative integer"))
-    code == 0 && (return [])
+    code == 0 && (return String[])
 
-    code, func = case_16(code, pushfirst!)
-    actions = Vector{String}()
+    # ix ∈ 1..4, 1 << (ix - 1)
+    # ≡ 1 << 0 (=1₂ ⟹ 1), 1 << 1 (=10₂ ⟹ 2), 1 << 2 (=100₂ ⟹ 4), 1 << 3 (=1000₂ ⟹ 8)
+    # 1 << 4 (=10000₂ ⟹ 16)
+    actions =
+        String[ACTIONS[ix] for ix ∈ eachindex(ACTIONS) if !iszero(code & (1 << (ix - 1)))]
 
-    ix = 2
-    while code ≥ 1
-        count = false
-
-        if code ≥ BASE[ix]
-            code -= BASE[ix]
-            count = true
-        end
-
-        if count
-            action = SEC_HSHAKE_CODE[BASE[ix]]
-            func(actions, action)
-        end
-
-        ix += 1
-    end
+    # Check the reverse bit (= 16) in O(1)
+    (!iszero(code & 16) && reverse!(actions))
 
     actions
 end
 
-function secret_handshake(t)
-    throw(ArgumentError("Not implemented for this type $(typeof(t))"))
-end
-
-function case_16(code::Integer, func::Function)
-    count = 0
-
-    while code ≥ BASE[1]
-        code -= BASE[1]
-        count += 1
-    end
-
-    count % 2 == 1 && (func = push!)
-
-    (code, func)
-end
+secret_handshake(t) = throw(ArgumentError("Not implemented for this type $(typeof(t))"))

@@ -75,4 +75,23 @@ end
     @test_throws ArgumentError secret_handshake(:foo)
 
     @test_throws ArgumentError secret_handshake(π)
+
+    @test_throws ArgumentError secret_handshake(true)
+    @test_throws ArgumentError secret_handshake(false)
+end
+
+@testset "edge cases: concrete return type, Unsigned" begin
+    @test secret_handshake(0) isa Vector{String}
+    @test secret_handshake(32) isa Vector{String}
+    @test secret_handshake(UInt8(19)) == ["double blink", "wink"]
+end
+
+
+@testset "edge cases: Unsigned & extreme values" begin
+    @test secret_handshake(typemax(Int)) ==
+          ["jump", "close your eyes", "double blink", "wink"]
+    @test secret_handshake(typemax(UInt128)) ==
+          ["jump", "close your eyes", "double blink", "wink"]
+    @test secret_handshake(BigInt(2)^100 + 19) == ["double blink", "wink"]
+    @test secret_handshake(BigInt(2)^100) == String[]
 end
