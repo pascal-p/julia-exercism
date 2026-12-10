@@ -42,6 +42,17 @@ In Roman numerals 1990 is MCMXC:
 
 See also: http://www.novaroma.org/via_romana/numbers.html
 
+## Lessons learned
+- **Typing Against Float Infinite Loops & `Bool <: Integer`:** Leaving `to_roman(number)` untyped allowed `to_roman(1.5)` to loop forever (`divrem(0.5, 0) == (Inf, NaN)` and `NaN == 0` is always `false`). Constraining `to_roman(number::Integer)` rejects floats with `MethodError`, and `to_roman(_::Bool)` rejects booleans with `ArgumentError`.
+- **Data Over Branches (13-Pair `NTuple`):** Including all six subtractive pairs (`CM`, `CD`, `XC`, `XL`, `IX`, `IV`) in a top-level immutable `NTuple{13,Tuple{Int,String}}` eliminates the per-call `Dict`, the `Core.Box`-capturing closure `roman_helper`, and all special-case `if`/`elseif` branches, while supporting the full standard range `1:3999`.
+- **Zero-Temp-String `IOBuffer` Writes:** Using `for _ in 1:q; write(roman, sym); end` with `divrem(number, val)` and `String(take!(roman))` avoids allocating temporary strings from `sym ^ q` (even when `q == 0`) or repeated `string(roman, ...)` concatenation.
+
+## Interactive Notebook
+Launch the Pluto notebook from inside `roman-numerals/`:
+```bash
+julia --project=.. -e 'using Pluto; Pluto.run(notebook="./roman-numerals_pluto.jl")'
+```
+
 ## Source
 
 The Roman Numeral Kata [http://codingdojo.org/cgi-bin/index.pl?KataRomanNumerals](http://codingdojo.org/cgi-bin/index.pl?KataRomanNumerals)
@@ -51,3 +62,4 @@ This exercise has been tested on Julia versions >=1.0.
 
 ## Submitting Incomplete Solutions
 It's possible to submit an incomplete solution so you can see how others have completed the exercise.
+
