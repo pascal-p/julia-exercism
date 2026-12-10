@@ -23,6 +23,20 @@ const FLIP_DIGIT_MAP = Dict{NTuple{NL,String},Char}(
 )
 
 
+"""
+    convert(vstr::AbstractVector{<:AbstractString}, strategy::OCRStrategy = DEFAULT_STRATEGY) -> String
+
+Convert a 3×4 ASCII-art OCR grid into its decimal string representation.
+
+Multiple 4-row bands are joined with commas (`','`), and unrecognizable
+3×4 cells are decoded as `'?'`. Throws `ArgumentError` if `vstr` is empty,
+if the number of rows is not a multiple of `NL` (4), or if rows do not all
+share the same character length that is a multiple of `NC` (3).
+
+`strategy` selects the row-chunking implementation:
+- `PartitionStrategy()` (default): lazy UTF-8-aware `Iterators.partition` + `zip`.
+- `NextIndStrategy()`: explicit UTF-8 byte-index stepping via `nextind` + `SubString`.
+"""
 function convert(vstr::VS, strategy::OCRStrategy = DEFAULT_STRATEGY)::String
     isempty(vstr) && throw(ArgumentError("Empty string"))
 
@@ -40,7 +54,8 @@ function convert(vstr::VS, strategy::OCRStrategy = DEFAULT_STRATEGY)::String
     )
     # NOTE: @view(vstr[2:end]) ≡ view(vstr, 2:lastindex(vstr)) ...
 
-    join((decode_band(band, strategy) for band ∈ Iterators.partition(vstr, NL)), ',')
+    (decode_band(band, strategy) for band ∈ Iterators.partition(vstr, NL)) |>
+    s -> join(s, ',')
 end
 
 decode_band(band::VS, ::PartitionStrategy) =
