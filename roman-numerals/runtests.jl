@@ -2,8 +2,8 @@ using Test
 
 include("roman-numerals.jl")
 
-# HINT: There is no need to be able to convert numbers larger than about 3000.
-const SAMPLES::NTuple{30,Tuple{Int,String}} = (
+# Standard Roman numerals cover integers from 1 up to 3999 (MMMCMXCIX).
+const SAMPLES::NTuple{36,Tuple{Int,String}} = (
     (1, "I"),
     (2, "II"),
     (3, "III"),
@@ -34,6 +34,12 @@ const SAMPLES::NTuple{30,Tuple{Int,String}} = (
     (2017, "MMXVII"),
     (2999, "MMCMXCIX"),
     (3000, "MMM"),
+    (3001, "MMMI"),
+    (3142, "MMMCXLII"),
+    (3456, "MMMCDLVI"),
+    (3724, "MMMDCCXXIV"),
+    (3888, "MMMDCCCLXXXVIII"),
+    (3999, "MMMCMXCIX"),
 )
 
 @testset "convert $(map(s_ -> s_[2], SAMPLES[1:5]))... to roman numeral" for sample ∈
@@ -52,7 +58,6 @@ end
 
 @testset "upper range (3001..3999) & Integer subtypes" begin
     @test to_roman(3001) == "MMMI"
-    @test to_roman(3888) == "MMMDCCCLXXXVIII"
     @test to_roman(3999) == "MMMCMXCIX"
     @test to_roman(Int32(1990)) == "MCMXC"
     @test to_roman(UInt8(42)) == "XLII"
