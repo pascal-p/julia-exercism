@@ -1,7 +1,6 @@
 # OCR Numbers
 
-Given a 3 x 4 grid of pipes, underscores, and spaces, determine which number is
-represented, or whether it is garbled.
+Given a 3 x 4 grid of pipes, underscores, and spaces, determine which number is represented, or whether it is garbled.
 
 # Step One
 
@@ -15,8 +14,8 @@ The binary font uses pipes and underscores, four rows high and three columns wid
     |_|  #
          # the fourth row is always blank
 ```
-
 Is converted to "0"
+
 
 ```text
          #
@@ -24,11 +23,8 @@ Is converted to "0"
       |  #
          # (blank fourth row)
 ```
-
-Is converted to "1"
-
-If the input is the correct size, but not recognizable, your program should return '?'
-
+Is converted to "1"  
+If the input is the correct size, but not recognizable, your program should return '?'  
 If the input is the incorrect size, your program should return an error.
 
 # Step Two
@@ -45,8 +41,8 @@ Update your program to recognize all numbers 0 through 9, both individually and 
 |_ 
    
 ```
-
 Is converted to "2"
+
 
 ```text
       _  _     _  _  _  _  _  _  #
@@ -54,7 +50,6 @@ Is converted to "2"
     ||_  _|  | _||_|  ||_| _||_| #
                                  # fourth line is always blank
 ```
-
 Is converted to "1234567890"
 
 # Step Four
@@ -75,7 +70,6 @@ Update your program to handle multiple numbers, one per line. When converting se
   ||_| _|
          
 ```
-
 Is converted to "123,456,789"
 
 ## Hints

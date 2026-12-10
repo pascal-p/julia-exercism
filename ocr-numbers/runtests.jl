@@ -103,3 +103,22 @@ end
         "         ",
     ]) == "123,456,789"
 end
+
+@testset "empty input throws ArgumentError" begin
+    @test_throws ArgumentError convert(String[])
+end
+
+@testset "unequal row lengths (multiples of 3) throw ArgumentError" begin
+    @test_throws ArgumentError convert([" _    ", "| |", "|_|", "   "])
+    @test_throws ArgumentError convert([" _ ", "| |   ", "|_|", "   "])
+end
+
+@testset "accepts AbstractVector of AbstractString (e.g. split output)" begin
+    lines = split(" _ \n| |\n|_|\n   ", '\n')
+    @test convert(lines) == "0"
+    @test convert(@view [" _ ", "| |", "|_|", "   "][1:4]) == "0"
+end
+
+@testset "garbled multi-byte UTF-8 characters return ? without StringIndexError" begin
+    @test convert([" _  _ ", "|é|| |", "|_||_|", "      "]) == "?0"
+end

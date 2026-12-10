@@ -1,51 +1,47 @@
-const VS = Vector{String}
-const DIGIT_MAP = Dict{Integer,VS}(
-    0 => [" _ ", "| |", "|_|", "   "],
-    1 => ["   ", "  |", "  |", "   "],
-    2 => [" _ ", " _|", "|_ ", "   "],
-    3 => [" _ ", " _|", " _|", "   "],
-    4 => ["   ", "|_|", "  |", "   "],
-    5 => [" _ ", "|_ ", " _|", "   "],
-    6 => [" _ ", "|_ ", "|_|", "   "],
-    7 => [" _ ", "  |", "  |", "   "],
-    8 => [" _ ", "|_|", "|_|", "   "],
-    9 => [" _ ", "|_|", " _|", "   "],
-)
-const N, M = 4, 3
+const VS = AbstractVector{<:AbstractString}
 
+const NL, NC = 4, 3  # NL ≡ number of lines(rows), NC ≡ number of col(umn)s
+
+const FLIP_DIGIT_MAP = Dict{NTuple{4,String},Int}(
+    (" _ ", "| |", "|_|", "   ") => 0,
+    ("   ", "  |", "  |", "   ") => 1,
+    (" _ ", " _|", "|_ ", "   ") => 2,
+    (" _ ", " _|", " _|", "   ") => 3,
+    ("   ", "|_|", "  |", "   ") => 4,
+    (" _ ", "|_ ", " _|", "   ") => 5,
+    (" _ ", "|_ ", "|_|", "   ") => 6,
+    (" _ ", "|_|", "|_|", "   ") => 8,
+    (" _ ", "  |", "  |", "   ") => 7,
+    (" _ ", "|_|", " _|", "   ") => 9,
+)
 
 function convert(vstr::VS)::String
-    length(vstr) % N == 0 ||
-        throw(ArgumentError("input should be of length n, where n is a multiple of $(N)"))
+    isempty(vstr) && throw(ArgumentError("Empty string"))
 
-    same_rows_len(vstr) || throw(
-        ArgumentError("rows of input should be of length n, where n is a multiple of $(M)"),
+    # check number of lines is a multiple of NL(=4)
+    length(vstr) % NL == 0 ||
+        throw(ArgumentError("input should be of length n, where n is a multiple of $(NL)"))
+
+    # check each column length is the same (here nc) and is a multiple of of NC(=3)
+    nc = length(first(vstr))  # length of first columns
+
+    (nc % NC == 0 && same_rows_len(@view(vstr[2:end]), nc)) || throw(
+        ArgumentError(
+            "rows of input should be of length n, where n is a multiple of $(NC)",
+        ),
     )
+    # NOTE: @view(vstr[2:end]) ≡ view(vstr, 2:lastindex(vstr)) ...
 
-    length(vstr) == N && same_rows_len(vstr; multiple = false) && return lookup(vstr)
-
-    # dims ≡ 4 × 3n or dims ≡ 4m x 3n
-    dims = (nr = length(vstr), nc = length(vstr[1]))
-    rs = ""
-
-    for r ∈ 1:4:(dims.nr-N+1)
-        for c ∈ 1:M:(dims.nc-M+1)
-            rs = string(rs, lookup([vstr[ix][c:(c+M-1)] for ix ∈ r:(r+N-1)]))
-        end
-        rs = string(rs, ",")
-    end
-
-    rs[1:(end-1)]
+    # join uses IOBuffer internally (O(n)) and handles commas between bands with no trailing-comma slicing
+    join(
+        (
+            join(lookup(digit) for digit ∈ zip(Iterators.partition.(band, NC)...)) for
+            band ∈ Iterators.partition(vstr, NL)
+        ),
+        ",",
+    )
 end
 
-function lookup(vstr::VS)::String
-    for (k, v) ∈ DIGIT_MAP
-        vstr == v && return "$(k)"
-    end
+lookup(tstr::NTuple{NL,<:AbstractString}) = get(FLIP_DIGIT_MAP, tstr, '?')
 
-    "?"
-end
-
-function same_rows_len(vstr::VS; multiple = true)::Bool
-    multiple ? all(map(s -> length(s) % M == 0, vstr)) : all(map(s -> length(s) == M, vstr))
-end
+same_rows_len(vstr::VS, nc::Int)::Bool = all(s -> length(s) == nc, vstr)
