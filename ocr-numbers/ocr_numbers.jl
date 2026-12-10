@@ -1,21 +1,29 @@
+abstract type OCRStrategy end
+
+struct PartitionStrategy <: OCRStrategy end  # Option A: Iterators.partition + zip
+struct NextIndStrategy <: OCRStrategy end    # Option B: nextind + SubString
+
+const DEFAULT_STRATEGY = PartitionStrategy()
+
 const VS = AbstractVector{<:AbstractString}
 
 const NL, NC = 4, 3  # NL ≡ number of lines(rows), NC ≡ number of col(umn)s
 
-const FLIP_DIGIT_MAP = Dict{NTuple{4,String},Int}(
-    (" _ ", "| |", "|_|", "   ") => 0,
-    ("   ", "  |", "  |", "   ") => 1,
-    (" _ ", " _|", "|_ ", "   ") => 2,
-    (" _ ", " _|", " _|", "   ") => 3,
-    ("   ", "|_|", "  |", "   ") => 4,
-    (" _ ", "|_ ", " _|", "   ") => 5,
-    (" _ ", "|_ ", "|_|", "   ") => 6,
-    (" _ ", "|_|", "|_|", "   ") => 8,
-    (" _ ", "  |", "  |", "   ") => 7,
-    (" _ ", "|_|", " _|", "   ") => 9,
+const FLIP_DIGIT_MAP = Dict{NTuple{NL,String},Char}(
+    (" _ ", "| |", "|_|", "   ") => '0',
+    ("   ", "  |", "  |", "   ") => '1',
+    (" _ ", " _|", "|_ ", "   ") => '2',
+    (" _ ", " _|", " _|", "   ") => '3',
+    ("   ", "|_|", "  |", "   ") => '4',
+    (" _ ", "|_ ", " _|", "   ") => '5',
+    (" _ ", "|_ ", "|_|", "   ") => '6',
+    (" _ ", "  |", "  |", "   ") => '7',
+    (" _ ", "|_|", "|_|", "   ") => '8',
+    (" _ ", "|_|", " _|", "   ") => '9',
 )
 
-function convert(vstr::VS)::String
+
+function convert(vstr::VS, strategy::OCRStrategy = DEFAULT_STRATEGY)::String
     isempty(vstr) && throw(ArgumentError("Empty string"))
 
     # check number of lines is a multiple of NL(=4)
@@ -32,14 +40,24 @@ function convert(vstr::VS)::String
     )
     # NOTE: @view(vstr[2:end]) ≡ view(vstr, 2:lastindex(vstr)) ...
 
-    # join uses IOBuffer internally (O(n)) and handles commas between bands with no trailing-comma slicing
-    join(
-        (
-            join(lookup(digit) for digit ∈ zip(Iterators.partition.(band, NC)...)) for
-            band ∈ Iterators.partition(vstr, NL)
-        ),
-        ",",
-    )
+    join((decode_band(band, strategy) for band ∈ Iterators.partition(vstr, NL)), ',')
+end
+
+decode_band(band::VS, ::PartitionStrategy) =
+    (lookup(digit) for digit ∈ zip(Iterators.partition.(band, NC)...)) |> join
+
+decode_band(band::VS, ::NextIndStrategy) =
+    (lookup(digit) for digit ∈ zip(row_chunks.(band, NC)...)) |> join
+
+function row_chunks(s::AbstractString, nc::Int)
+    chunks = SubString{String}[]
+    ix = firstindex(s)
+    while ix <= lastindex(s)
+        jx = nextind(s, ix, nc - 1)   # byte index of the nc-th char in this chunk
+        push!(chunks, SubString(s, ix, jx))
+        ix = nextind(s, jx)           # byte index of the next chunk's start
+    end
+    chunks
 end
 
 lookup(tstr::NTuple{NL,<:AbstractString}) = get(FLIP_DIGIT_MAP, tstr, '?')

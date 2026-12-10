@@ -122,3 +122,33 @@ end
 @testset "garbled multi-byte UTF-8 characters return ? without StringIndexError" begin
     @test convert([" _  _ ", "|é|| |", "|_||_|", "      "]) == "?0"
 end
+
+@testset "Strategy parity: $(typeof(strat))" for strat in
+                                                 (PartitionStrategy(), NextIndStrategy())
+    @test convert([" _ ", "| |", "|_|", "   "], strat) == "0"
+    @test convert(
+        [
+            "    _  _     _  _  _  _  _  _ ",
+            "  | _| _||_||_ |_   ||_||_|| |",
+            "  ||_  _|  | _||_|  ||_| _||_|",
+            "                              ",
+        ],
+        strat,
+    ) == "1234567890"
+    @test convert(
+        [
+            "    _  _ ",
+            "  | _| _|",
+            "  ||_  _|",
+            "         ",
+            "    _  _ ",
+            "|_||_ |_ ",
+            "  | _||_|",
+            "         ",
+        ],
+        strat,
+    ) == "123,456"
+    @test convert([" _  _ ", "|é|| |", "|_||_|", "      "], strat) == "?0"
+    @test convert(split(" _ \n| |\n|_|\n   ", '\n'), strat) == "0"
+    @test_throws ArgumentError convert(String[], strat)
+end
