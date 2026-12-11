@@ -27,6 +27,7 @@ check_domain(b::Bool) =
 
 check_domain(n::Integer) =
     n ≤ 0 && throw(DomainError(n, "Expecting a strictly positive integer,  got $(n)"))
+
 """
     Σ_proper_divisors(n::Integer)
 
