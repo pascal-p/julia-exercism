@@ -6,7 +6,7 @@ include("high_scores.jl")
     @test latest([100, 0, 90, 30]) == 30
     @test latest([40, 100, 70]) == 70
     @test latest([40]) == 40
-    @test latest([true, false]) == 0 # becaause boolean are true == 1, false == 0
+    # @test latest([true, false]) == 0 # becaause boolean are true == 1, false == 0 / REJECT
 
     @test_throws Exception latest([-100, -90, -70])
     @test_throws Exception latest([100, 0, -90, 30])
@@ -14,6 +14,7 @@ include("high_scores.jl")
     @test_throws Exception latest([])
     @test_throws Exception latest(40)
     @test_throws Exception latest([:foo, :bar])
+    @test_throws Exception latest([true, false])
 end
 
 @testset "personal best" begin
@@ -39,4 +40,17 @@ end
 
     @test_throws ArgumentError personal_top_3([])
     @test_throws ArgumentError personal_top_3(UInt[])
+end
+
+@testset "Large integer types (Int128, BigInt) & non-mutation" begin
+    @test latest(BigInt[10, 20, 30]) == 30
+    @test personal_best(BigInt[10, 30, 20]) == 30
+    @test personal_best([Int128(10)^30, Int128(1)]) == Int128(10)^30
+    @test personal_top_3(BigInt[10, 30, 20, 40]) == [40, 30, 20]
+
+    orig = [30, 10, 40, 20]
+    top3 = personal_top_3(orig)
+    @test top3 == [40, 30, 20]
+    @test orig == [30, 10, 40, 20]
+    @test top3 !== orig
 end
