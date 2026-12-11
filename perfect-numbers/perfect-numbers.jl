@@ -1,57 +1,53 @@
-"""
-  1 - Find proprer divisors of n
+# Nicomachus' classification of natural numbers via their aliquot sum:
+#   1. Sum proper divisors of n (without allocating an array)
+#   2. Classify as perfect (==), abundant (>), or deficient (<)
 
-  2 - Sum of divisors
+for (fun, op, rel) in (
+    (:isperfect, ==, "equals `n`"),
+    (:isabundant, >, "is greater than `n`"),
+    (:isdeficient, <, "is less than `n`"),
+)
+    doc = """
+        $(fun)(n::Integer) -> Bool
 
-  3 - Classify perfect or abundant or deficient
-"""
-
-for (fun, op) in ((:isperfect, ==), (:isabundant, >))
+    Return `true` if the aliquot sum (sum of proper divisors) of natural number `n`
+    $(rel). Throws `DomainError` if `n` is a `Bool` or `n ≤ 0`.
+    """
     @eval begin
-        function $fun(n::Integer)::Bool
+        @doc $doc function $fun(n::Integer)::Bool
             check_domain(n)
 
-            ($op)(Σ_proper_divisors(n), n)  ## ($op)(find_proper_divisors(n) |> sum, n)
+            ($op)(Σ_proper_divisors(n), n)
         end
     end
 end
 
-function isdeficient(n::Integer)::Bool
-    check_domain(n)
-    n == 1 && return true
+check_domain(b::Bool) =
+    throw(DomainError(b, "Expecting a strictly positive integer,  got a boolean value"))
 
-    Σ_proper_divisors(n) < n            ## find_proper_divisors(n) |> sum < n
-end
+check_domain(n::Integer) =
+    n ≤ 0 && throw(DomainError(n, "Expecting a strictly positive integer,  got $(n)"))
+"""
+    Σ_proper_divisors(n::Integer)
 
+Compute the aliquot sum (sum of all positive proper divisors strictly less than `n`)
+in ``O(\\sqrt{n})`` time without allocating an array of divisors.
 
-check_domain(n::Integer) =  (n < 0 || iszero(n)) && throw(DomainError("Expecting a strictly positive integer"))
+Returns `zero(widen(n))` for `n == 1` and accumulates in `widen(typeof(n))` to avoid
+overflow for abundant numbers near `typemax(typeof(n))`.
+"""
+function Σ_proper_divisors(n::Integer)
+    isone(n) && return zero(widen(n))
 
-function Σ_proper_divisors(n::Integer)::Integer
-    "Do not need to build a divisors array, just calculate the sum"
+    limit = isqrt(n)
+    sum_ = one(widen(n))
 
-    d, sum_ = 2, 1
-    while d * d ≤ n
+    for d ∈ oftype(n, 2):limit
         m, r = divrem(n, d)
-        if r == 0
+        if iszero(r)
             sum_ += m == d ? d : d + m
         end
-        d += 1
     end
 
-    return sum_
+    sum_
 end
-
-# function find_proper_divisors(n::Integer)::Vector{Integer}
-#   ary::Vector{Integer} = [1, ]
-
-#   d = 2
-#   while d * d ≤ n
-#     m, r = divrem(n, d)
-#     if r == 0
-#       m == d ? push!(ary, d) : push!(ary, d, m)
-#     end
-#     d += 1
-#   end
-
-#   return ary
-# end
