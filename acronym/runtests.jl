@@ -72,3 +72,14 @@ end
     @test acronym(SubString("Portable Network Graphics", 1, 25)) == "PNG"
     @test acronym("Portable Network Graphics") isa String
 end
+
+@testset "Style parity: $(typeof(style))" for style ∈ (Lazy(), Eager())
+    @test acronym("", style) == ""
+    @test acronym("Portable Network Graphics"; style) == "PNG"
+    @test acronym("Halley's Comet", style) == "HC"
+    @test acronym("The Road _Not_ Taken"; style) == "TRNT"
+    @test acronym("Hello ! World", style) == "HW"
+    @test acronym("((Hello)) World", style) == "HW"
+    @test acronym(" ! - ? ", style) == ""
+    @test acronym("École Polytechnique", style) == "ÉP"
+end
