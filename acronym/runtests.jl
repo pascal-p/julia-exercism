@@ -6,26 +6,27 @@ include("acronym.jl")
 
 
 @testset "basic1" begin
-  @test acronym("") == ""
+    @test acronym("") == ""
 end
 
 @testset "basic2" begin
-  for (s, exp) in [
-                   ("Portable Network Graphics", "PNG"),
-                   ("Looks good to me", "LGTM"),
-                   ("Sounds 'good' to me", "SGTM"),
-                   ("Isn't it good", "IIG"),
-                   ("If and only if...", "IAOI"),
-                   ("Yet Another Funny Acronym", "YAFA"),
-                   ("Sometimes, it is necessary to raise an exception.", "SIINTRAE"),
-                   ("Last-in, first-out", "LIFO"),
-                   ("Oh my \"Gosh!\"", "OMG"),
-                   ("Functional Programming", "FP"),
-                   ("Imperative Programming", "IP"),
-                   ("Object oriented Programming", "OOP"),
-                   ("Differentiable Programming", "DP")]
-    @test acronym(s) == exp
-  end
+    for (s, exp) in [
+        ("Portable Network Graphics", "PNG"),
+        ("Looks good to me", "LGTM"),
+        ("Sounds 'good' to me", "SGTM"),
+        ("Isn't it good", "IIG"),
+        ("If and only if...", "IAOI"),
+        ("Yet Another Funny Acronym", "YAFA"),
+        ("Sometimes, it is necessary to raise an exception.", "SIINTRAE"),
+        ("Last-in, first-out", "LIFO"),
+        ("Oh my \"Gosh!\"", "OMG"),
+        ("Functional Programming", "FP"),
+        ("Imperative Programming", "IP"),
+        ("Object oriented Programming", "OOP"),
+        ("Differentiable Programming", "DP"),
+    ]
+        @test acronym(s) == exp
+    end
 end
 
 @testset "lowercase words" begin
@@ -45,7 +46,9 @@ end
 end
 
 @testset "very long abbreviation" begin
-    @test acronym("Rolling On The Floor Laughing So Hard That My Dogs Came Over And Licked Me") == "ROTFLSHTMDCOALM"
+    @test acronym(
+        "Rolling On The Floor Laughing So Hard That My Dogs Came Over And Licked Me",
+    ) == "ROTFLSHTMDCOALM"
 end
 
 @testset "consecutive delimiters" begin
@@ -58,4 +61,14 @@ end
 
 @testset "underscore emphasis" begin
     @test acronym("The Road _Not_ Taken") == "TRNT"
+end
+
+@testset "Edge cases: punctuation, UTF-8 & SubString" begin
+    @test acronym("Hello ! World") == "HW"
+    @test acronym("((Hello)) World") == "HW"
+    @test acronym(" ! - ? ") == ""
+    @test acronym("École Polytechnique") == "ÉP"
+    @test acronym("Institut des Hautes Études Scientifiques") == "IDHÉS"
+    @test acronym(SubString("Portable Network Graphics", 1, 25)) == "PNG"
+    @test acronym("Portable Network Graphics") isa String
 end
