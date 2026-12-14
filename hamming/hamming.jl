@@ -1,18 +1,19 @@
 """
-Calculate Hamming distance between 2 DNA-String (aka strand)
-of equals length. Assuming both strand are valid
+    distance(s₁::AbstractString, s₂::AbstractString)
 
-E.g.
-  GAGCCTACTAACGGGAT
-  CATCGTAATGACGGCCT
-  ^ ^ ^  ^ ^    ^^
+Calculate the Hamming distance between two equal-length DNA strands `s₁` and `s₂`.
+Throws `ArgumentError` if the strands do not have the same character length.
 
-  distance("GAGCCTACTAACGGGAT", "CATCGTAATGACGGCCT") == 7
+# Example
+```jldoctest
+julia> distance("GAGCCTACTAACGGGAT", "CATCGTAATGACGGCCT")
+7
+```
 """
+function distance(s₁::AbstractString, s₂::AbstractString)
+    length(s₁) ≠ length(s₂) && throw(ArgumentError("strand must have the same length"))
+    s₁ == s₂ && return 0  # encompasses # s₁ == "" && s₂ == "" && return 0
 
-function distance(a::String, b::String)::Integer
-    length(a) != length(b) && throw(ArgumentError("strand must have the same length"))
-    a == b && return 0  # encompasses # a == "" && b == "" && return 0
-
-    return reduce(+, map((tch) -> tch[1] == tch[2] ? 0 : 1, zip(a, b)); init = 0)
+    # zero allocations:
+    mapreduce(≠, +, s₁, s₂; init = 0) # ≡ count(c₁ ≠ c₂ for (c₁, c₂) ∈ zip(s₁, s₂))
 end

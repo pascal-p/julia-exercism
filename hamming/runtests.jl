@@ -55,4 +55,14 @@ end
 @testset "different strand lengths" begin
     @test_throws ArgumentError distance("AATG", "AAA")
     @test_throws ArgumentError distance("ATA", "AGTG")
+    @test_throws ArgumentError distance("", "A")
+    @test_throws ArgumentError distance("A", "")
+end
+
+@testset "AbstractString (SubString) & UTF-8 support" begin
+    s1, s2 = split("GAGCCTACTAACGGGAT,CATCGTAATGACGGCCT", ',')
+    @test distance(s1, s2) == 7
+    @test distance(SubString("TAG", 1, 3), "GAT") == 2
+    @test distance("éàü", "éáü") == 1
+    @test distance(SubString("éàü", 1, 5), "éáü") == 1
 end
