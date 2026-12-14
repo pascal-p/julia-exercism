@@ -1,17 +1,23 @@
-const NON_CHAR_REGEXP = r"""[\s+\.,;:!?'"_\-=\*\/]"""
 
-function isisogram(str::AbstractString)::Bool
-    "Support unicode string"
-    isempty(str) && return true
+"""
+    isisogram(str::AbstractString) -> Bool
 
-    hsh = Dict{AbstractChar,Integer}()
-    for ch in str
-        occursin(NON_CHAR_REGEXP, string(ch)) && continue
+Return `true` if `str` is an isogram (a word or phrase with no repeating letters,
+ignoring letter case and all non-letter characters). Supports full Unicode strings.
 
-        ch = lowercase(ch)
-        get(hsh, ch, 0) > 0 && return false
-        hsh[ch] = 1
-    end
+# Examples
+```jldoctest
+julia> isisogram("subdermatoglyphic")
+true
 
-    return true
-end
+julia> isisogram("Alphabet")
+false
+```
+"""
+isisogram(s::AbstractString) =
+    s |> Base.Fix1(Iterators.filter, isletter) |> Base.Fix1(allunique, lowercase)
+# NOTE: Julia's Base.Fix1 curries the first argument of any 2-arg function with zero overhead:
+
+# or:
+# isisogram(str::AbstractString) = allunique(lowercase, Iterators.filter(isletter, str))
+# isisogram(str::AbstractString) = allunique(lowercase(ch) for ch ∈ str if isletter(ch))

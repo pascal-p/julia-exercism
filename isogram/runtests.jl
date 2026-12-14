@@ -66,3 +66,12 @@ end
         @test isisogram(word)
     end
 end
+
+@testset "Non-letter characters, Unicode duplicates & SubString" begin
+    @test isisogram("six—year—old")
+    @test isisogram("a(b)(c)")
+    @test isisogram("abc 2020")
+    @test isisogram("a&b&c")
+    @test !isisogram("Été")
+    @test isisogram(SubString("subdermatoglyphic", 1, 17))
+end
