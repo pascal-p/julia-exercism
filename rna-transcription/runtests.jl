@@ -45,3 +45,11 @@ end
         @test_throws ErrorException to_rna("ACGTXXXCTTAA")
     end
 end
+
+@testset "Edge cases: empty, SubString, lowercase & UTF-8" begin
+    @test to_rna("") == ""
+    @test to_rna("acgtggtcttaa") == "UGCACCAGAAUU"
+    @test to_rna(SubString("ACGTGGTCTTAA", 1, 12)) == "UGCACCAGAAUU"
+    @test to_rna(SubString("acgt", 1, 4)) == "UGCA"
+    @test_throws ErrorException to_rna("ACGTé")
+end
