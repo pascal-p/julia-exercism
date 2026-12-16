@@ -4,13 +4,13 @@ const _PRIMES = Int64[2, 3, 5, 7, 11, 13]
 
 export _PRIMES, nth_prime
 """
-The n-th Prime Number
+    nth_prime(num::Integer) -> Int64
 
-The prime number theorem is equivalent to the statement that the n-th prime number pₙ satisfies
-  pₙ ∼ n × ln(n)
+Return the `num`-th prime number using an incremental, cached odd-only sieve.
+Throws `ArgumentError` if `num` is a `Bool` or `num ≤ 0`.
 
-the asymptotic notation meaning again that the relative error of this approximation approaches 0 as n → ∞.
-
+By the Prime Number Theorem, ``p_n \\sim n \\ln(n)``, and by Rosser–Schoenfeld
+``p_n < n(\\ln n + \\ln\\ln n)`` for all ``n \\ge 6``.
 """
 function nth_prime(num::Integer)
     num ≤ 0 && throw(ArgumentError("Argument should be >0"))
@@ -60,7 +60,7 @@ cp is a prime if it cannot be divided by any of the prime that precedes it
 @inline function next_prime(last_prime::Integer, m::Integer, p::Integer)
     ix = 1                            ## starting index for primes_ind
     cp = last_prime + 2               ## (possible) next candidate prime
-    while ix ≤ m && cp % p != 0
+    while ix ≤ m && cp % p ≠ 0
         ix += 1
         cp += 2
     end
