@@ -219,3 +219,17 @@ end
         997,
     ]
 end
+
+@testset "bigger value" begin
+    @test @time YaPrime.nth_prime(50_001) ≡ 611_957
+
+    @test @time YaPrime.nth_prime(100_001) ≡ 1_299_721
+
+    @test @time YaPrime.nth_prime(500_001) ≡ 7_368_791
+
+    @test @time YaPrime.nth_prime(1_000_001) ≡ 15_485_867
+
+    @test @time YaPrime.nth_prime(10_000_001) ≡ 179_424_691
+
+    @test @time YaPrime.nth_prime(10_000_003) ≡ 179_424_719 # should be fast (because already computed)
+end
