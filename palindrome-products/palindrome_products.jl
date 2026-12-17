@@ -19,21 +19,22 @@ end
 largest(f::Factors{T}) where {T} = f.max_val
 smallest(f::Factors{T}) where {T} = f.min_val
 
-for m ∈ (:largest, :smallest)
+for (m, kind) ∈ ((:largest, "largest"), (:smallest, "smallest"))
+    doc = """
+        $(m)(; min_factor::Integer = 1, max_factor::Integer = 9)
+        $(m)(f::Factors)
 
+    Return `(value, factors)` for the $(kind) palindrome product of two integers in
+    `min_factor:max_factor`, or `nothing` if no palindrome product exists in that range.
+    Throws `ArgumentError` if `min_factor > max_factor`.
+    """
     @eval begin
-        function $(m)(; min_factor::Integer = 1, max_factor::Integer = 9)
+        @doc $doc function $(m)(; min_factor::Integer = 1, max_factor::Integer = 9)
             x, y = promote(min_factor, max_factor)
             Factors{typeof(x)}(; min_factor = x, max_factor = y) |> f -> $(m)(f)
         end
     end
-
 end
-
-## the following is replaced with the above expansion
-# largest(;min_factor::T, max_factor::T) where {T}  = Factors{T}(; min_factor, max_factor) |> f -> largest(f)
-# smallest(;min_factor::T, max_factor::T) where {T} = Factors{T}(; min_factor, max_factor) |> f -> smallest(f)
-
 
 ##
 ## Internal Helpers

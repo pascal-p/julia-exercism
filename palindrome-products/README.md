@@ -49,3 +49,16 @@ To run the tests, run `julia runtests.jl`
 ## Source
 
 Problem 4 at Project Euler [http://projecteuler.net/problem=4](http://projecteuler.net/problem=4)
+
+## Lessons learned
+
+- **Single-palindrome edge case:** When a range contains only one palindrome (e.g., `11..11` → `121`), it is *both* the smallest and the largest — returning `new(v[1], nothing)` made `largest` erroneously return `nothing`. Computing `smallest_palindrome_factors` and `largest_palindrome_factors` directly in `Factors{T}` handles single-palindrome ranges naturally.
+- **Default keyword arguments & `promote` over shared `{T}`:** Specifying `min_factor::Integer = 1, max_factor::Integer = 9` and promoting with `x, y = promote(min_factor, max_factor); Factors{typeof(x)}(; min_factor = x, max_factor = y)` supports default calls (`smallest()`, `largest(; max_factor = 99)`) and mixed integer types (`Int32`, `Int64`) without over-constraining both kwargs to a single `{T}`.
+- **Short-form `::` vs. `where` precedence:** In short-form function definitions (`f(a::T, b::T)::R where {T} = ...`), `where {T}` binds tighter than `::` and scopes only over the return type `R`, causing `UndefVarError: T not defined` in the argument list unless parenthesized (`(f(...)::R) where {T} = ...`) or omitting the return annotation.
+- **Zero-allocation integer `is_palindrome` & early-pruning search:** Replacing `string(p)` (~40.5M string allocations for 4-digit factors) with exact integer `divrem(q, 10)` digit reversal and replacing the full `Dict` + `sort` scan with early-pruning loops (`x * x > best && break` for `smallest`; reverse `b:-1:a` with `x * b < best && break` for `largest`) cut the 4-digit tests from **4.1 s → < 0.01 s**.
+
+## Interactive Notebook
+Launch the Pluto notebook from inside `palindrome-products/`:
+```bash
+julia --project=.. -e 'using Pluto; Pluto.run(notebook="./palindrome-products_pluto.jl")'
+```
