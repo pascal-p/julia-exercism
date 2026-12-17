@@ -2,6 +2,15 @@ using Test
 
 include("./palindrome_products.jl")
 
+@testset "Edge cases: single palindrome, default kwargs & mixed integer types" begin
+    @test smallest(; min_factor = 11, max_factor = 11) == (121, [(11, 11)])
+    @test largest(; min_factor = 11, max_factor = 11) == (121, [(11, 11)])
+    @test smallest() == (1, [(1, 1)])
+    @test largest() == (9, [(1, 9), (3, 3)])
+    @test largest(; max_factor = 99) == (9009, [(91, 99)])
+    @test largest(; min_factor = Int32(10), max_factor = 99) == (9009, [(91, 99)])
+end
+
 @testset "smallest palindrome from single digit factors" begin
     (value, factors) = smallest(; min_factor = 1, max_factor = 9)
 
