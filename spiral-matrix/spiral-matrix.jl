@@ -1,11 +1,14 @@
 const DT = Matrix{Int}
 
 """
-  Given the size, return a square matrix of numbers in spiral order.
+    spiral_matrix(n::Integer) -> Matrix{Int}
 
-  The matrix should be filled with natural numbers, starting from 1 in the top-left corner, increasing in an inward,
-clockwise spiral order, like these examples:
+Return an `n × n` matrix filled with `1:n^2` in an inward, clockwise spiral order
+starting from the top-left corner. Returns an empty `0 × 0` `Matrix{Int}` for `n == 0`
+and throws `ArgumentError` for negative or non-integer inputs.
 
+# Examples
+```text
 Spiral matrix of size 3:
 1 2 3
 8 9 4
@@ -16,6 +19,7 @@ Spiral matrix of size 4:
 12 13 14 5
 11 16 15 6
 10  9  8 7
+```
 """
 function spiral_matrix(n::T)::DT where {T<:Unsigned}
     n == zero(T) && return DT(undef, 0, 0)
@@ -24,22 +28,10 @@ function spiral_matrix(n::T)::DT where {T<:Unsigned}
     mx = DT(undef, n, n)
     k, u, v = 0, 1, Int(n)
     while u ≤ v
-        for c ∈ u:v
-            mx[u, c] = (k += 1)  # top horizontal(keeping row constant): left -> right
-        end
-
-        for r ∈ (u+1):v
-            mx[r, v] = (k += 1)  # right vertical (keeping column constant): top -> down
-        end
-
-        for c ∈ (v-1):-1:u
-            mx[v, c] = (k += 1)  # bottom horizontal (keeping row constant): right -> left
-        end
-
-        for r ∈ (v-1):-1:(u+1)
-            mx[r, u] = (k += 1)  # left vertical (keeping column constant): bottom -> up
-        end
-
+        k = top_left_right!(mx, u, v, k)
+        k = left_top_down!(mx, u, v, k)
+        k = bottom_right_left!(mx, u, v, k)
+        k = right_bottom_up!(mx, u, v, k)
         u += 1
         v -= 1
     end
@@ -56,3 +48,35 @@ end
 spiral_matrix(n::Bool) = UInt(n) |> spiral_matrix
 
 spiral_matrix(_::Any) = throw(ArgumentError("Expecting a positive Integer as argument!"))
+
+@inline function top_left_right!(mx::DT, u::Int, v::Int, k::Int)
+    # top horizontal(keeping row constant): left -> right
+    for c ∈ u:v
+        mx[u, c] = (k += 1)
+    end
+    k
+end
+
+@inline function bottom_right_left!(mx::DT, u::Int, v::Int, k::Int)
+    # bottom horizontal (keeping row constant): right -> left
+    for c ∈ (v-1):-1:u
+        mx[v, c] = (k += 1)
+    end
+    k
+end
+
+@inline function left_top_down!(mx::DT, u::Int, v::Int, k::Int)
+    # right vertical (keeping column constant): top -> down
+    for r ∈ (u+1):v
+        mx[r, v] = (k += 1)
+    end
+    k
+end
+
+@inline function right_bottom_up!(mx::DT, u::Int, v::Int, k::Int)
+    # left vertical (keeping column constant): bottom -> up
+    for r ∈ (v-1):-1:(u+1)
+        mx[r, u] = (k += 1)
+    end
+    k
+end
