@@ -1,3 +1,5 @@
+const DT = Matrix{Int}
+
 """
   Given the size, return a square matrix of numbers in spiral order.
 
@@ -14,55 +16,40 @@ Spiral matrix of size 4:
 12 13 14 5
 11 16 15 6
 10  9  8 7
-
 """
-const DT = Matrix{Int}
+function spiral_matrix(n::T)::DT where {T<:Unsigned}
+    n == zero(T) && return DT(undef, 0, 0)
+    n == one(T) && return ones(eltype(DT), 1, 1)
 
+    mx = DT(undef, n, n)
+    k, u, v = 0, 1, Int(n)
+    while u ≤ v
+        for c ∈ u:v
+            mx[u, c] = (k += 1)  # top horizontal(keeping row constant): left -> right
+        end
 
-function spiral_matrix(n::T)::DT where {T <: Unsigned}
-  n == zero(T) && return DT(undef, 0, 0)
-  n == one(T) && return ones(eltype(DT), 1, 1)
+        for r ∈ (u+1):v
+            mx[r, v] = (k += 1)  # right vertical (keeping column constant): top -> down
+        end
 
-  mx = DT(undef, n, n)
-  k = 0
-  incr!() = k += 1                    ## closure
+        for c ∈ (v-1):-1:u
+            mx[v, c] = (k += 1)  # bottom horizontal (keeping row constant): right -> left
+        end
 
-  start_, end_ = (1, n - 1)
-  while true
-    for ix ∈ start_:end_              ## left -> right
-      mx[start_, ix] = incr!()
+        for r ∈ (v-1):-1:(u+1)
+            mx[r, u] = (k += 1)  # left vertical (keeping column constant): bottom -> up
+        end
+
+        u += 1
+        v -= 1
     end
 
-    for ix ∈ start_:end_              ## right top -> right bottom
-       mx[ix, end_ + 1] = incr!()
-    end
-
-    for ix ∈ end_ + 1:-1:start_ + 1   ## right bottom -> left bottom
-      mx[end_ + 1, ix] = incr!()
-    end
-
-    for ix ∈ end_ + 1:-1:start_ + 1   ## left bottom -> top
-      mx[ix, start_] = incr!()
-    end
-
-    # next iter.
-    start_ += 1;
-    end_ -= 1;
-    end_ == 0 && break
-  end
-
-  if n % 2 == 1                       ## case where n is odd
-    ix = (n + 1) ÷ 2
-    mx[ix, ix] = incr!()
-    return mx
-  end
-
-  mx
+    mx
 end
 
-function spiral_matrix(n::T)::DT where {T <: Integer}
-  @assert n ≥ 0
-  spiral_matrix(UInt(n))
+function spiral_matrix(n::T)::DT where {T<:Integer}
+    n < 0 && throw(ArgumentError("Expecting a positive Integer as argument!"))
+    spiral_matrix(UInt(n))
 end
 
 # Bool can be converted to Int
