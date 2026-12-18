@@ -5,7 +5,7 @@ abstract type Strategy end
 struct ImperativeStrategy <: Strategy end
 struct FunctionalStrategy <: Strategy end
 
-const DEFAULT_STRATEGY = ImperativeStrategy()  # FunctionalStrategy()
+const DEFAULT_STRATEGY = FunctionalStrategy()
 
 """
     spiral_matrix(n::Integer) -> Matrix{Int}
@@ -64,15 +64,16 @@ function spiral_matrix(n::T, ::FunctionalStrategy)::DT where {T<:Unsigned}
     mx
 end
 
-function spiral_matrix(n::T)::DT where {T<:Integer}
+function spiral_matrix(n::T; strategy::Strategy = DEFAULT_STRATEGY)::DT where {T<:Integer}
     n < 0 && throw(ArgumentError("Expecting a positive Integer as argument!"))
     spiral_matrix(UInt(n))
 end
 
 # Bool can be converted to Int
-spiral_matrix(n::Bool) = UInt(n) |> spiral_matrix
+spiral_matrix(n::Bool; strategy::Strategy = DEFAULT_STRATEGY) = UInt(n) |> spiral_matrix
 
-spiral_matrix(_::Any) = throw(ArgumentError("Expecting a positive Integer as argument!"))
+spiral_matrix(_::Any; strategy::Strategy = DEFAULT_STRATEGY) =
+    throw(ArgumentError("Expecting a positive Integer as argument!"))
 
 @inline function top_left_right!((mx, u, v, k)::Tuple{DT,Int,Int,Int})
     # top horizontal(keeping row constant): left -> right
