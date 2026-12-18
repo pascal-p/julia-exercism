@@ -1,5 +1,12 @@
 const DT = Matrix{Int}
 
+abstract type Strategy end
+
+struct ImperativeStrategy <: Strategy end
+struct FunctionalStrategy <: Strategy end
+
+const DEFAULT_STRATEGY = ImperativeStrategy()  # FunctionalStrategy()
+
 """
     spiral_matrix(n::Integer) -> Matrix{Int}
 
@@ -21,17 +28,35 @@ Spiral matrix of size 4:
 10  9  8 7
 ```
 """
-function spiral_matrix(n::T)::DT where {T<:Unsigned}
+function spiral_matrix(n::T; strategy::Strategy = DEFAULT_STRATEGY)::DT where {T<:Unsigned}
     n == zero(T) && return DT(undef, 0, 0)
     n == one(T) && return ones(eltype(DT), 1, 1)
+    spiral_matrix(n, strategy)
+end
 
+function spiral_matrix(n::T, ::ImperativeStrategy)::DT where {T<:Unsigned}
     mx = DT(undef, n, n)
     k, u, v = 0, 1, Int(n)
     while u ≤ v
-        k = top_left_right!(mx, u, v, k)
-        k = left_top_down!(mx, u, v, k)
-        k = bottom_right_left!(mx, u, v, k)
-        k = right_bottom_up!(mx, u, v, k)
+        (_, _, _, k) =
+            (mx, u, v, k) |>
+            top_left_right! |>
+            right_top_down! |>
+            bottom_right_left! |>
+            left_bottom_up!
+
+        u += 1
+        v -= 1
+    end
+
+    mx
+end
+
+function spiral_matrix(n::T, ::FunctionalStrategy)::DT where {T<:Unsigned}
+    mx = DT(undef, n, n)
+    k, u, v = 0, 1, Int(n)
+    while u ≤ v
+        (_, _, _, k) = foldl(|>, EDGE_FILLERS; init = (mx, u, v, k))
         u += 1
         v -= 1
     end
@@ -49,34 +74,36 @@ spiral_matrix(n::Bool) = UInt(n) |> spiral_matrix
 
 spiral_matrix(_::Any) = throw(ArgumentError("Expecting a positive Integer as argument!"))
 
-@inline function top_left_right!(mx::DT, u::Int, v::Int, k::Int)
+@inline function top_left_right!((mx, u, v, k)::Tuple{DT,Int,Int,Int})
     # top horizontal(keeping row constant): left -> right
     for c ∈ u:v
         mx[u, c] = (k += 1)
     end
-    k
+    (mx, u, v, k)
 end
 
-@inline function bottom_right_left!(mx::DT, u::Int, v::Int, k::Int)
+@inline function bottom_right_left!((mx, u, v, k)::Tuple{DT,Int,Int,Int})
     # bottom horizontal (keeping row constant): right -> left
     for c ∈ (v-1):-1:u
         mx[v, c] = (k += 1)
     end
-    k
+    (mx, u, v, k)
 end
 
-@inline function left_top_down!(mx::DT, u::Int, v::Int, k::Int)
+@inline function right_top_down!((mx, u, v, k)::Tuple{DT,Int,Int,Int})
     # right vertical (keeping column constant): top -> down
     for r ∈ (u+1):v
         mx[r, v] = (k += 1)
     end
-    k
+    (mx, u, v, k)
 end
 
-@inline function right_bottom_up!(mx::DT, u::Int, v::Int, k::Int)
+@inline function left_bottom_up!((mx, u, v, k)::Tuple{DT,Int,Int,Int})
     # left vertical (keeping column constant): bottom -> up
     for r ∈ (v-1):-1:(u+1)
         mx[r, u] = (k += 1)
     end
-    k
+    (mx, u, v, k)
 end
+
+const EDGE_FILLERS = (top_left_right!, right_top_down!, bottom_right_left!, left_bottom_up!)
