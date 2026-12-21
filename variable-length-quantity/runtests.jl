@@ -1,6 +1,6 @@
 using Test
 
-include("vlq.jl")
+include("variable-length-quantity.jl")
 
 @testset "#encode - single multi-byte" begin
     @test encode([0]) == [0x00]
@@ -76,4 +76,30 @@ end
 
 @testset "#decode - exceptions" begin
     @test_throws ArgumentError decode([0xff])   # leftmost bit is 1 (and should be 0)
+    @test_throws ArgumentError decode([0x40, 0xff]) # trailing incomplete sequence
+
+    @test_throws ArgumentError decode([0x81, 0x00, 0x80]) # trailing incomplete after multi-byte
+    @test_throws OverflowError decode([0x90, 0x80, 0x80, 0x80, 0x00]) # 0x1_0000_0000 > typemax(UInt32)
+    @test_throws OverflowError decode([0x81, 0x80, 0x80, 0x80, 0x80, 0x00]) # 6-byte (> 32 bits)
+end
+
+@testset "#edge cases" begin
+    # No aliasing & concrete Vector{UInt8} return type on single-byte fast path
+    v = UInt8[0x40]
+    @test encode(v) !== v
+    @test encode(UInt32[0x40]) isa Vector{UInt8}
+
+    # Empty inputs & round-trip
+    @test encode(UInt32[]) == UInt8[]
+    @test encode(Int[]) == UInt8[]
+    @test decode(UInt8[]) == UInt32[]
+
+    # Non-negative signed integers & negative rejection
+    @test encode([0, 0x7f]) == UInt8[0x00, 0x7f]
+    @test encode([0x2000 |> Int]) == UInt8[0xc0, 0x00]
+    @test_throws ArgumentError encode([-1])
+
+    # Generic AbstractVector inputs (views)
+    @test encode(@view UInt32[0x40, 0x7f][1:2]) == UInt8[0x40, 0x7f]
+    @test decode(@view UInt8[0xc0, 0x00][1:2]) == UInt32[0x2000]
 end
