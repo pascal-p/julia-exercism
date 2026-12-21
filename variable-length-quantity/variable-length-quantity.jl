@@ -1,42 +1,19 @@
-"""
-The goal of this exercise is to implement VLQ encoding/decoding.
-
-In short, the goal of this encoding is to encode integer values in a way that would save bytes.
-Only the first 7 bits of each byte is significant (right-justified; sort of like an ASCII byte).
-So, if you have a 32-bit value, you have to unpack it into a series of 7-bit bytes.
-Of course, you will have a variable number of bytes depending upon your integer.
-To indicate which is the last byte of the series, you leave bit #7 clear. In all of the preceding bytes, you set bit #7.
-
-So, if an integer is between 0-127, it can be represented as one byte.
-Although VLQ can deal with numbers of arbitrary sizes, for this exercise we will restrict ourselves to only numbers that fit in a 32-bit unsigned integer.
-Here are examples of integers as 32-bit values, and the variable length quantities that they translate to:
-
- NUMBER        VARIABLE QUANTITY
-00000000              00
-00000040              40
-0000007F              7F
-00000080             81 00
-00002000             C0 00
-00003FFF             FF 7F
-00004000           81 80 00
-00100000           C0 80 00
-001FFFFF           FF FF 7F
-00200000          81 80 80 00
-08000000          C0 80 80 00
-0FFFFFFF          FF FF FF 7F
-
-"""
 
 const SHIFT = 7
-const MOD = 0x80
-const KEEP1 = 0x7f
+const MOD::UInt8 = 0x80
+const KEEP1::UInt8 = 0x7f
 
 """
-NOTE: encode is completely type-stable (Vector{UInt8} which is inferred on all paths
+    encode(vnum::AbstractVector{<:Integer}) -> Vector{UInt8}
+
+Encode a sequence of integers in `0:typemax(UInt32)` into a Variable Length Quantity (VLQ)
+byte vector. Throws `ArgumentError` for booleans, negative values, or values exceeding `UInt32`.
+
+NOTE: encode is completely type-stable (`Vector{UInt8}` is inferred on all paths).
 """
 function encode(vnum::AbstractVector{<:Integer})
     isempty(vnum) && return UInt8[]
-    ## no longer necessary - lopp can handle it nicely
+    ## no longer necessary - loop can handle it nicely
     # length(vnum) == 1 && 0x0 ≤ first(vnum) ≤ 0x7f && return UInt8[first(vnum)]  # as AbstractVector is index-agnostic
 
     r_ary = UInt8[]
@@ -46,10 +23,10 @@ function encode(vnum::AbstractVector{<:Integer})
 
         start = length(r_ary) + 1
         u = UInt32(n)
-        push!(r_ary, UInt8(u & KEEP1))             # push 7-bit chunks into r_ary little-endian
+        push!(r_ary, u & KEEP1)             # push 7-bit chunks into r_ary little-endian
         u >>= SHIFT
         while u > 0x00
-            push!(r_ary, UInt8((u & KEEP1) | MOD)) # pushing each next 7-bit group with bit 7 set (| MOD)
+            push!(r_ary, (u & KEEP1) | MOD) # pushing each next 7-bit group with bit 7 set (| MOD)
             u >>= SHIFT
         end
         reverse!(@view r_ary[start:end])
@@ -62,6 +39,12 @@ encode(::AbstractVector{Bool}) = throw(ArgumentError("Expecting Unsigned Values"
 
 
 """
+    decode(vnum::AbstractVector{UInt8}) -> Vector{UInt32}
+
+Decode a Variable Length Quantity (VLQ) byte sequence into a `Vector{UInt32}` in a single
+Horner-style pass. Throws `ArgumentError` on an incomplete trailing sequence (bit #7 of the
+last byte is 1) and `OverflowError` if a decoded value exceeds `typemax(UInt32)`.
+
 Result will be Vector{UInt32}, given the context (and constraints)
 
 Ex. [0xff, 0xff, 0x7f] .& 0x7f ≡ [0x7f, 0x7f, 0x7f]
@@ -78,10 +61,9 @@ function decode(vnum::AbstractVector{UInt8})
     # vnum is non empty, is the bit #7 last byte (in vum) clear (i.e. 0)
     last(vnum) & MOD == MOD && throw(ArgumentError("bit #7 of last byte must be 0"))
 
-    rsum = Vector{UInt32}()
     acc = zero(UInt32)
     for b ∈ vnum
-        # acc > typemax(UInt32) >> SHIFT, shifting left by 7 bits will overflow UInt32 → throw(OverflowError("VLQ sequence exceeds UInt32"))
+        # when acc > typemax(UInt32) >> SHIFT, shifting left (<<) by 7 bits will overflow UInt32
         acc > (typemax(UInt32) >> SHIFT) &&
             throw(OverflowError("VLQ sequence exceeds UInt32"))
 

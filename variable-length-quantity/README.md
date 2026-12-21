@@ -31,6 +31,18 @@ Here are examples of integers as 32-bit values, and the variable length quantiti
 0FFFFFFF          FF FF FF 7F
 ```
 
+## Lessons learned
+
+- **Avoiding aliasing & type instability in `encode`:** Returning `vnum` directly on the single-byte fast path aliased the caller's vector and returned `Vector{T}` instead of `Vector{UInt8}` (masked by an abstract `::Vector{<: Unsigned}` return annotation). Dropping the fast path and the abstract return-type annotation makes `encode` infer concrete `Vector{UInt8}` on all paths with no aliasing.
+- **Generic signatures & `Bool <: Unsigned` guard:** Accepting `AbstractVector{<:Integer}` (instead of separate `Vector{<:Unsigned}` / `Vector{<:Signed}` methods) supports views (`@view`) and non-negative signed integers uniformly, validates `0 ≤ n ≤ typemax(UInt32)` for every element, and rejects `Bool` cleanly via a dedicated `encode(::AbstractVector{Bool})` dispatch.
+- **Bitwise encoding & in-place reversal:** Replacing `%` / `+` and `push!(r_ary, reverse(ary)...)` splatting with bitwise `& 0x7f` / `| 0x80` and `reverse!(@view r_ary[start:end])` eliminates per-element temporary allocations and dynamic splat dispatch.
+- **Single-pass Horner `decode`:** Replacing `get_boundaries` (`zip |> collect`, `filter`, `map`), `extract_slices`, `reverse`, and a mutating closure `λ` with a single `for b ∈ vnum` loop (`acc = (acc << SHIFT) | (b & KEEP1)`) removes all intermediate allocations and handles `AbstractVector{UInt8}` views directly.
+- **Decoding boundary & overflow correctness:**
+  - Empty input returns `UInt32[]` instead of throwing.
+  - Checking `last(vnum) & MOD == MOD` catches trailing incomplete sequences (e.g. `[0x40, 0xff]`, `[0x81, 0x00, 0x80]`) that boundary-slicing previously dropped silently.
+  - Guarding `acc > (typemax(UInt32) >> SHIFT)` before `acc << SHIFT` catches 32-bit overflow (`OverflowError`) instead of silently wrapping.
+- **Docstrings & file naming:** Renamed `vlq.jl` to `variable-length-quantity.jl` so `tools/check.jl --jet` runs JET automatically, removed the file-top docstring accidentally attached to `const SHIFT`, and placed formatted docstrings directly above `encode` and `decode`.
+
 ## Version compatibility
 This exercise has been tested on Julia versions >=1.0.
 

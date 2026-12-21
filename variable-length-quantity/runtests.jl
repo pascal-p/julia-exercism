@@ -94,10 +94,12 @@ end
     @test encode(Int[]) == UInt8[]
     @test decode(UInt8[]) == UInt32[]
 
-    # Non-negative signed integers & negative rejection
+    # Non-negative signed integers, Bool rejection, and > UInt32 rejection
     @test encode([0, 0x7f]) == UInt8[0x00, 0x7f]
     @test encode([0x2000 |> Int]) == UInt8[0xc0, 0x00]
     @test_throws ArgumentError encode([-1])
+    @test_throws ArgumentError encode([true])
+    @test_throws ArgumentError encode(UInt64[0x0000000100000000])
 
     # Generic AbstractVector inputs (views)
     @test encode(@view UInt32[0x40, 0x7f][1:2]) == UInt8[0x40, 0x7f]
