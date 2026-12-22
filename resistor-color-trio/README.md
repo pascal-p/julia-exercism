@@ -48,6 +48,21 @@ So an input of `"orange", "orange", "orange"` should return:
 
 Maud de Vries, Erik Schierboom [https://github.com/exercism/problem-specifications/issues/1549](https://github.com/exercism/problem-specifications/issues/1549)
 
+## Lessons learned
+
+- **Zero & gigaohms bugs:** `0 % 1_000_000 == 0` previously caused `["black", "black", "black"]` to format as `"0 megaohm"` instead of `"0 ohms"`, and `PREFIXES` was missing `1_000_000_000 => "giga"` (`["white", "white", "white"]` → `"99 gigaohms"`). Guarding prefix scaling with `value > 0` and pluralizing with `value == 1 ? "ohm" : "ohms"` fixed both.
+- **Concrete containers & zero-allocation prefix table:** Replaced `Dict{Symbol,Integer}` + `titlecase |> Symbol` interning with `Dict{String,Int}` + a single `get(COLOR_MAP, lowercase(color), -1)` lookup, and replaced `Dict{Integer,String}` + per-call `keys |> collect |> sort` with a constant descending tuple `METRIC_PREFIXES = ((1_000_000_000, "giga"), (1_000_000, "mega"), (1_000, "kilo"))`.
+- **Generic signatures & explicit validation:** Widened `label` to `AbstractVector{<:AbstractString}` and `color_value` to `AbstractString` (so `SubString` vectors like `split(...)` work), ignored extra bands beyond the third, and replaced silent `0` fallback and `@assert` with explicit `ArgumentError`s for unknown colors or fewer than 3 bands.
+- **Docstring placement & exact integer math:** Moved the `"""..."""` docstring directly above `function label` with a 4-space indented signature, and kept exact integer exponentiation and `÷` division (`10^color_value(c₃)`, `value ÷= scale`).
+
+## Interactive Notebook
+
+Launch the Pluto notebook from inside `resistor-color-trio/`:
+
+```bash
+julia --project=.. -e 'using Pluto; Pluto.run(notebook="./resistor-color-trio_pluto.jl")'
+```
+
 ## Version compatibility
 This exercise has been tested on Julia versions >=1.0.
 
