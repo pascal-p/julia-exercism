@@ -1,4 +1,5 @@
-const NANP = r"\A\s*\+?(1)?[\s\.\(\-]*([2-9]\d{2})[\)\s\.\-]*([2-9]\d{2})[\s\.\-]*(\d{4})\s*\z"
+const NANP =
+    r"\A\s*\+?(1)?[\s\.\(\-]*([2-9]\d{2})[\)\s\.\-]*([2-9]\d{2})[\s\.\-]*(\d{4})\s*\z"
 
 """
 NANP numbers are ten-digit numbers consisting of a three-digit Numbering Plan Area code, commonly known as area code,
@@ -21,8 +22,8 @@ should all produce the output
     6139950253
 """
 function clean(phone_number)
-  m = match(NANP, phone_number)
-  m === nothing && return nothing
+    m = match(NANP, phone_number)
+    m === nothing && return nothing
 
-  join(m.captures[2:end], "")
+    join(m.captures[2:end], "")
 end
