@@ -93,6 +93,25 @@ end
     @test detect_anagrams("BANANA", ["Banana"]) == []
 end
 
+@testset "edge cases" begin
+    @test detect_anagrams("", String[]) == String[]
+    @test detect_anagrams("", ["", "a"]) == String[]
+    @test detect_anagrams("listen", String[]) == String[]
+    @test detect_anagrams("listen", ["enlists", "google"]) isa Vector{String}
+    @test detect_anagrams("café", ["face", "éfac", "CAFÉ", "féc"]) == ["éfac"]
+    @test detect_anagrams("αβγ", ["γβα", "ΑΒΓ", "αβδ"]) == ["γβα"]
+    @test detect_anagrams(
+        SubString("xlistenx", 2, 7),
+        [SubString("xinletsx", 2, 7), SubString("xgooglex", 2, 7)],
+    ) == ["inlets"]
+    @test detect_anagrams(
+        "listen",
+        AbstractString["inlets", SubString("xtinselx", 2, 7)],
+    ) == ["inlets", "tinsel"]
+    # Turkish dotted capital I ('İ') lowercases to "i\u0307" (2 chars)
+    @test detect_anagrams("İ", ["i\u0307", "i", "j"]) == String[]
+end
+
 @testset "Errors" begin
     @test_throws ArgumentError detect_anagrams(1, ["aaa", "bbb"])
 
