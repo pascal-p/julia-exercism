@@ -13,7 +13,7 @@ include("collatz-conjecture.jl")
 
     # src: https://en.wikipedia.org/wiki/Collatz_conjecture
     #      http://www.ericr.nl/wondrous/delrecs.html
-    for (n, exp) in [
+    for (n, exp) ∈ [
         (19, 20),
         (27, 111),
         (97, 118),
@@ -46,9 +46,6 @@ include("collatz-conjecture.jl")
         (1_278_775_404_785_934_855, 2286),
     ]
         @test collatz_steps(n) == exp
-        #
-        # @test collatz_steps(871) == 178 # Interesting
-        #
     end
     @test collatz_steps(BigInt(1_278_775_404_785_934_855)) == 2286
 
