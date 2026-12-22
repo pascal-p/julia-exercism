@@ -21,34 +21,21 @@ const RESP = Dict{Symbol,String}(
 )
 
 function bob(stimulus::AbstractString)
-    stimulus = stimulus |> strip
+    s = strip(stimulus)
+    isempty(s) && return RESP[:silence]
 
-    if match(r"\A[\s\n\r]*\z", stimulus) !== nothing
-        return RESP[:silence]
+    is_question = endswith(s, '?')
+    is_yelling = any(isuppercase, s) && !any(islowercase, s)
 
-    elseif uppercase(stimulus) == stimulus && match(r"[A-Za-z]", stimulus) !== nothing
-        return bob_uppercase(stimulus)
-
-    else # no all uppercase
-        match(
-            r"\A[A-Z]?[\w\s!'#\$%&\(\)\*\+,\-./:;<=>@\[\]\^_\{\|\}~\"]+\?\z",
-            stimulus,
-        ) !== nothing && return RESP[:question]
-
+    if is_yelling && is_question
+        RESP[:forceful_question]
+    elseif is_yelling
+        RESP[:yelling]
+    elseif is_question
+        RESP[:question]
+    else
         RESP[:misc]
     end
-end
-
-@inline function bob_uppercase(stimulus::AbstractString)
-    if match(r"\?\z", stimulus) !== nothing
-        return RESP[:forceful_question]
-
-    elseif match(r"\A[^a-z]+\z", stimulus) !== nothing
-        # all but lowercase char !
-        return RESP[:yelling]
-    end
-
-    RESP[:misc]
 end
 
 # match(r"\A[A-Z0-9\s!'#\$%&\(\)\*\+\,\-\./:;<=>@\[\]\\^_\{\|\}~]+\?\z]+\z", stimulus) !== nothing
