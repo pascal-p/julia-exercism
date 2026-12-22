@@ -3,7 +3,6 @@ using Test
 include("./queen_attack.jl")
 
 @testset "invalid position" begin
-    # @test Queen{Int32}(Int32(2), Int32(2))
     @test_throws ArgumentError Queen{Int32}(Int32(0), Int32(-10))
     @test_throws ArgumentError Queen{Int32}(Int32(9), Int32(10))
     @test_throws ArgumentError Queen{Int32}(Int32(1), Int32(10))
