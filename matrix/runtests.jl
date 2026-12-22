@@ -35,7 +35,7 @@ end
     T = UInt16
     matrix = YaMatrix{T}("1")
 
-    @test row(matrix, 1) == T[1]
+    @test column(matrix, 1) == T[1]
 end
 
 @testset "can extract column" begin
@@ -57,4 +57,60 @@ end
     matrix = YaMatrix{T}("89 1903 3\n18 3 1\n9 4 800")
 
     @test column(matrix, 2) == T[1903, 3, 4]
+end
+
+@testset "negative and multi-digit integers with concrete Vector{Int}" begin
+    matrix = YaMatrix{Int}("-12 345\n67 -8901\n0 42")
+
+    @test shape(matrix) == (3, 2)
+    r = row(matrix, 2)
+    c = column(matrix, 1)
+    @test r == [67, -8901]
+    @test c == [-12, 67, 0]
+    @test r isa Vector{Int}
+    @test c isa Vector{Int}
+end
+
+@testset "trailing, leading, and multiple spaces and newlines" begin
+    matrix = YaMatrix{Int}("  1   2\t3  \n\n 4  5   6 \r\n")
+
+    @test shape(matrix) == (2, 3)
+    @test row(matrix, 1) == [1, 2, 3]
+    @test row(matrix, 2) == [4, 5, 6]
+    @test column(matrix, 3) == [3, 6]
+end
+
+@testset "SubString input" begin
+    raw = "header\n10 20 30\n40 50 60\nfooter"
+    sub = SubString(raw, 8, 23)
+    matrix = YaMatrix{Int}(sub)
+
+    @test shape(matrix) == (2, 3)
+    @test row(matrix, 1) == [10, 20, 30]
+    @test column(matrix, 2) == [20, 50]
+end
+
+@testset "shape constructor without seed" begin
+    matrix = YaMatrix{Int}((2, 3))
+    @test shape(matrix) == (2, 3)
+    @test row(matrix, 1) isa Vector{Int}
+    @test length(row(matrix, 1)) == 3
+    @test length(column(matrix, 1)) == 2
+end
+
+@testset "invalid inputs and out-of-bounds indices" begin
+    @test_throws ArgumentError YaMatrix{Int}("")
+    @test_throws ArgumentError YaMatrix{Int}("   \n  ")
+    @test_throws DimensionMismatch YaMatrix{Int}("1 2 3\n4 5")
+    @test_throws DimensionMismatch YaMatrix{Int}("1 2\n3 4 5")
+    @test_throws ArgumentError YaMatrix{Int}(())
+    @test_throws ArgumentError YaMatrix{Int}((1, 2, 3))
+    @test_throws ArgumentError YaMatrix{Int}((0, 2))
+    @test_throws ArgumentError YaMatrix{Int}((2, -1))
+
+    matrix = YaMatrix{Int}("1 2\n3 4")
+    @test_throws BoundsError row(matrix, 0)
+    @test_throws BoundsError row(matrix, 3)
+    @test_throws BoundsError column(matrix, 0)
+    @test_throws BoundsError column(matrix, 3)
 end
