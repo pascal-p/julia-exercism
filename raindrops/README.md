@@ -19,6 +19,22 @@ The rules of `raindrops` are that if a given number:
 
 A variation on FizzBuzz, a famous technical interview question that is intended to weed out potential candidates. That question is itself derived from Fizz Buzz, a popular children's game for teaching division. [https://en.wikipedia.org/wiki/Fizz_buzz](https://en.wikipedia.org/wiki/Fizz_buzz)
 
+## Lessons learned
+
+- **Zero & negative integer edge cases:** Removed the `num ≤ 1 && return string(num)` early exit, which returned `"0"` instead of `"PlingPlangPlong"` and skipped raindrop sounds for negative multiples (`-3`, `-5`, `-7`, `-15`, `-105`). Also removed the redundant `while num % f == 0; num ÷= f; end` loop that would loop infinitely on `0`.
+- **`Bool <: Integer` guard:** Added `raindrops(::Bool)` dispatch to reject `true`/`false` with `ArgumentError` instead of treating them as integers.
+- **Concrete tuple table & type stability:** Replaced `Dict{Integer, Symbol}` and sorted `Vector{Integer}` (whose abstract element type caused `num ∈ FACTORS` to infer `Union{Missing, Bool}` and heap-box entries) with `const SOUNDS = ((3, "Pling"), (5, "Plang"), (7, "Plong"))`.
+- **Low-allocation formatting & idioms:** Streamed matching sounds into an `IOBuffer` using `∈`, `iszero(number % factor)`, `String(take!(io))`, and an implicit final return, while preserving generic `Integer` support (`Int8`, `UInt`, `BigInt`, `typemax(Int)`).
+- **Docstrings:** Replaced the stale top-of-file `@code_warntype` block with a proper `"""..."""` docstring attached to `raindrops`.
+
+## Interactive Notebook
+
+Launch the Pluto notebook from inside `raindrops/`:
+
+```bash
+julia --project=.. -e 'using Pluto; Pluto.run(notebook="./raindrops_pluto.jl")'
+```
+
 ## Version compatibility
 This exercise has been tested on Julia versions >=1.0.
 
