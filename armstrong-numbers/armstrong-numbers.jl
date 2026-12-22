@@ -13,18 +13,22 @@ Ex.
 src: Wikipedia https://en.wikipedia.org/wiki/Narcissistic_number
 """
 
-const POW_LIM = 40
-## NOTE: 9 ^ 40 = 4389419161382147137 (!), UInt128(9)^40 = 147808829414345923316083210206383297601
-##      BigInt(9) ^ 40 == 147808829414345923316083210206383297601
+const POW_LIM = 39
+## NOTE: 38 * UInt128(9)^38 = 69342413799322778839643975158550188998 <= typemax(UInt128)
+##       39 * BigInt(9)^39  = 640504927462165667703027244227660956271 > typemax(UInt128)
+
+isarmstrong(::Bool) = throw(ArgumentError("Bool is not supported"))
 
 function isarmstrong(n::Integer)::Bool
+    n < 0 && return false
+
     sn = string(n)
     x = length(sn)  # the exponent
 
     s = if x < POW_LIM
-        map(d -> parse(UInt128, d) ^ x, collect(sn)) |> sum
+        map(d -> parse(UInt128, d)^x, collect(sn)) |> sum
     else
-        map(d -> parse(BigInt, d) ^ x, collect(sn)) |> sum
+        map(d -> parse(BigInt, d)^x, collect(sn)) |> sum
     end
 
     return n == s
