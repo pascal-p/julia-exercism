@@ -83,3 +83,56 @@ end
         @test raindrops(105) == "PlingPlangPlong"
     end
 end
+
+@testset "all 8 factor combinations" begin
+    @test raindrops(34) == "34"
+    @test raindrops(3) == "Pling"
+    @test raindrops(5) == "Plang"
+    @test raindrops(28) == "Plong"
+    @test raindrops(30) == "PlingPlang"
+    @test raindrops(21) == "PlingPlong"
+    @test raindrops(35) == "PlangPlong"
+    @test raindrops(105) == "PlingPlangPlong"
+end
+
+@testset "edge cases" begin
+    @testset "zero is divisible by 3, 5, and 7" begin
+        @test raindrops(0) == "PlingPlangPlong"
+    end
+
+    @testset "negative integers" begin
+        @test raindrops(-1) == "-1"
+        @test raindrops(-3) == "Pling"
+        @test raindrops(-5) == "Plang"
+        @test raindrops(-7) == "Plong"
+        @test raindrops(-15) == "PlingPlang"
+        @test raindrops(-21) == "PlingPlong"
+        @test raindrops(-35) == "PlangPlong"
+        @test raindrops(-105) == "PlingPlangPlong"
+        @test raindrops(-34) == "-34"
+    end
+
+    @testset "Bool is rejected" begin
+        @test_throws ArgumentError raindrops(true)
+        @test_throws ArgumentError raindrops(false)
+    end
+
+    @testset "integer types and typemax" begin
+        @test raindrops(Int8(15)) == "PlingPlang"
+        @test raindrops(Int8(1)) == "1"
+        @test raindrops(UInt(21)) == "PlingPlong"
+        @test raindrops(UInt(0)) == "PlingPlangPlong"
+        @test raindrops(BigInt(105)) == "PlingPlangPlong"
+        @test raindrops(BigInt(2)^100) == string(BigInt(2)^100)
+        @test raindrops(typemax(Int)) == "Plong"
+    end
+
+    @testset "concrete String return type" begin
+        @test raindrops(1) isa String
+        @test raindrops(0) isa String
+        @test raindrops(105) isa String
+        @test raindrops(Int8(15)) isa String
+        @test raindrops(UInt(21)) isa String
+        @test raindrops(BigInt(105)) isa String
+    end
+end

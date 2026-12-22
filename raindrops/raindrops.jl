@@ -36,10 +36,9 @@ const MAP = Dict{Integer,Symbol}(3 => :Pling, 5 => :Plang, 7 => :Plong)
 const FACTORS = keys(MAP) |> collect |> v -> sort(v)
 
 
-function raindrops(num::Integer)::String
-    num ≤ 1 && return string(num)
-    num ∈ FACTORS && return MAP[num] |> string
+raindrops(::Bool) = throw(ArgumentError("expected an integer, not Bool"))
 
+function raindrops(num::Integer)::String
     res = decomp(num)
     length(res) == 0 ? string(num) : join(res, "")
 end
@@ -50,12 +49,8 @@ function decomp(num::Integer)::Vector{String}
     while ix ≤ length(FACTORS)
         f = FACTORS[ix]
 
-        if num % f == 0
+        if iszero(num % f)
             push!(res, MAP[f] |> string)
-
-            while num % f == 0
-                num ÷= f
-            end
         end
         ix += 1
         # not interested by any factor other than FACTORS
