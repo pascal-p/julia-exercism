@@ -65,25 +65,25 @@ const invalid_num = (
 )
 
 @testset "clean 10-digit number" begin
-    @testset "$number" for number in valid_10digit_num
+    @testset "$number" for number ∈ valid_10digit_num
         @test clean(number) == expected_number
     end
 end
 
 @testset "clean 11-digit number starting with 1" begin
-    @testset "$number" for number in valid_11digit_num
+    @testset "$number" for number ∈ valid_11digit_num
         @test clean(number) == expected_number
     end
 end
 
 @testset "detect invalid number" begin
-    @testset "$number" for number in invalid_num
+    @testset "$number" for number ∈ invalid_num
         @test isnothing(clean(number))
     end
 end
 
 @testset "clean 10-digit or 11-digit number" begin
-    @testset "$number" for number in valid_digit_num
+    @testset "$number" for number ∈ valid_digit_num
         @test clean(number) == "6139950253"
     end
 end
