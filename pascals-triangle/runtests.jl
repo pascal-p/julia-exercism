@@ -111,3 +111,29 @@ end
     @test_throws DomainError triangle(-1)
     @test isempty(triangle(0))
 end
+
+@testset "edge cases" begin
+    # Concrete return types & type stability (no Vector{Any} or Vector{Vector{Integer}})
+    @test triangle(0) isa Vector{Vector{Int}}
+    @test triangle(1) isa Vector{Vector{Int}}
+    @test triangle(5) isa Vector{Vector{Int}}
+
+    # DomainError carries the offending value n
+    err = try
+        triangle(-1)
+    catch e
+        e
+    end
+    @test err isa DomainError && err.val == -1
+
+    # Bool <: Integer should be rejected
+    @test_throws ArgumentError triangle(true)
+
+    # Overflow detection on Int64 (row 68 has binomial(67, 33) > typemax(Int64))
+    @test_throws OverflowError triangle(68)
+
+    # BigInt support preserves concrete type and avoids overflow
+    t70 = triangle(BigInt(70))
+    @test t70 isa Vector{Vector{BigInt}}
+    @test t70[70][35] == binomial(BigInt(69), 34)
+end
