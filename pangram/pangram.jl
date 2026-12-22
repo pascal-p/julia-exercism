@@ -1,20 +1,25 @@
+const ALL_ASCII_LETTERS = (UInt32(1) << 26) - UInt32(1)
+
 """
     ispangram(input)
 
-Return `true` if `input` contains every alphabetic character (case insensitive).
+Return `true` if `input` contains every ASCII letter (`'a'`–`'z'`, case insensitive).
+
+Uses a zero-allocation `UInt32` bitmask and returns early as soon as all 26
+letters have been seen. Non-ASCII Unicode characters (e.g. `'é'`, `'ß'`, `'İ'`)
+are ignored.
 """
-
-const LEN_ALPHA = 26
-
 function ispangram(input::AbstractString)::Bool
-    seen = Set{Char}()
-    for ch in input
+    mask = UInt32(0)
+    for ch ∈ input
         if 'a' ≤ ch ≤ 'z'
-            push!(seen, ch)
+            mask |= UInt32(1) << (ch - 'a')
         elseif 'A' ≤ ch ≤ 'Z'
-            push!(seen, Char(ch + 32))
+            mask |= UInt32(1) << (ch - 'A')
+        else
+            continue
         end
-        length(seen) == LEN_ALPHA && return true
+        mask == ALL_ASCII_LETTERS && return true
     end
-    return false
+    false
 end
