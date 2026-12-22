@@ -1,15 +1,22 @@
 using Printf
 
-# a Decimal type
+"""
+    Decimal(x::Real)
+
+A fixed two-decimal-place currency wrapper storing `x` rounded to 2 digits as `Float64`.
+"""
 struct Decimal <: Real
     x::Float64
     Decimal(x::Real) = new(round(Float64(x); digits = 2))
 end
 
-"""
-    exchange_money(budget::Real, exchange_rate::Real)::Decimal
+Base.show(io::IO, d::Decimal) =
+    isinteger(d.x) ? print(io, @sprintf("%d", d.x)) : print(io, @sprintf("%.2f", d.x))
 
-Compute the value of the exchanged currency
+"""
+    exchange_money(budget::Real, exchange_rate::Real)
+
+Compute the value of the exchanged currency as a [`Decimal`](@ref).
 
 # Examples
 ```julia-repl
@@ -31,9 +38,9 @@ exchange_money(::Any, ::Any) =
 
 
 """
-    get_change(budget::Real, exchanging_value::Real)::Decimal
+    get_change(budget::Real, exchanging_value::Real)
 
-Compute the amount of money that *is left* from the budget.
+Compute the amount of money that is left from `budget` as a [`Decimal`](@ref).
 
 # Examples
 ```julia-repl
@@ -61,7 +68,7 @@ get_change(::Any, ::Any) =
 """
     get_value_of_bills(denomination::Integer, number_of_bills::Integer)
 
-Return only the total value of the bills (_excluding fractional amounts_)
+Return the total value of the bills (excluding fractional amounts).
 
 # Examples
 ```julia-repl
@@ -108,10 +115,10 @@ get_number_of_bills(::Any, ::Any) =
 
 
 """
-    exchangeable_value(budget::Real, exchange_rate::Real,
-                            spread::Integer, denomination::Integer)
+    exchangeable_value(budget::Real, exchange_rate::Real, spread::Integer, denomination::Integer)
 
-Return the maximum value of the new currency after applying `spread` and rounding down to `denomination`.
+Return the maximum value of the new currency after applying `spread` (percentage)
+and rounding down to a multiple of `denomination`.
 
 # Examples
 ```julia-repl
@@ -121,23 +128,20 @@ julia> exchangeable_value(127.25, 1.20, 10, 5)
 95
 ```
 """
-function exchangeable_value(
+exchangeable_value(
     budget::Real,
     exchange_rate::Real,
     spread::Integer,
     denomination::Integer,
-)
-    exch_value_helper(budget, exchange_rate, spread, denomination).exc
-end
+) = exch_value_helper(budget, exchange_rate, spread, denomination).exc
 
 exchangeable_value(::Any, ::Any, ::Any, ::Any) =
     throw(ArgumentError("Expecting numbers as input to `exchangeable_value`"))
 
 """
-    non_exchangeable_value(budget::Real, exchange_rate::Real,
-                                spread::Integer, denomination::Integer)
+    non_exchangeable_value(budget::Real, exchange_rate::Real, spread::Integer, denomination::Integer)
 
-Return the value that is *not* exchangeable due to the *denomination* of the bills.
+Return the whole-unit value that is *not* exchangeable due to the `denomination` of the bills.
 
 # Examples
 ```julia-repl
@@ -182,13 +186,6 @@ function exch_value_helper(
         throw(ArgumentError("Expecting denomination > 0, got $(denomination)"))
     exc_rate_spread = exchange_rate * (1 + spread / 100)
     whole = floor(Int, budget / exc_rate_spread)
-    (whole = whole, exc = (whole ÷ denomination) * denomination)
-end
-
-function Base.show(io::IO, d::Decimal)
-    if isinteger(d.x)
-        print(io, @sprintf "%d" d.x)
-    else
-        print(io, @sprintf "%.2f" d.x)
-    end
+    exc = (whole ÷ denomination) * denomination
+    (; whole, exc)
 end
