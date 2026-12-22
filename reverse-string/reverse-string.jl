@@ -1,9 +1,10 @@
-using Unicode
+using Unicode: graphemes
 
 const TEST_GRAPHEMES = true
 
-function myreverse(str::AbstractString)
-    gs = collect(Unicode.graphemes(str))
-    reverse!(gs)
-    return join(gs)
-end
+"""
+    myreverse(str::AbstractString) -> String
+
+Return a new `String` with the grapheme clusters of `str` in reverse order.
+"""
+myreverse(str::AbstractString) = join(reverse!(collect(graphemes(str))))
