@@ -50,6 +50,21 @@ game while being scored at 4 in the Hawaiian-language version.
 
 The Jumpstart Lab team [http://jumpstartlab.com](http://jumpstartlab.com)
 
+## Lessons learned
+
+- **Concrete dictionary types & type preservation:** Replaced `Dict{AbstractChar,Int}` (which boxes every key because `AbstractChar` is abstract) with `Dict{Char,V}`, where `V = isconcretetype(K) ? K : Int`. Concrete score types like `Int32` are preserved, while abstract or untyped keys (`Dict()`, `Dict{Integer,Vector{Char}}`) still produce a concrete `Dict{Char,Int}`.
+- **Preallocation & direct iteration:** Replaced the nested `foldl` + anonymous closure `λ` and removed the unused `transform_v1` draft in favor of a preallocated `sizehint!` + `for (score, letters) ∈ input, letter ∈ letters` loop with an implicit final return.
+- **Generic `AbstractDict` & iterable values:** Accepting `AbstractDict{K}` and iterating directly over `letters` handles `Base.ImmutableDict`, `String` letter lists, tuples, empty letter lists, and mixed-case or Unicode characters (`lowercase('É') == 'é'`).
+- **Accurate docstrings:** Replaced the stale top-level comment assuming only ASCII `'A'..'Z'` with a properly indented docstring directly above `transform`.
+
+## Interactive Notebook
+
+Launch the Pluto notebook from inside `etl/`:
+
+```bash
+julia --project=.. -e 'using Pluto; Pluto.run(notebook="./etl_pluto.jl")'
+```
+
 ## Version compatibility
 This exercise has been tested on Julia versions >=1.0.
 
