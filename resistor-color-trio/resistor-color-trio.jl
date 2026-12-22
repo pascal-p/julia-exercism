@@ -1,84 +1,59 @@
-"""
-  Each resistor has a resistance value.
-  Resistors are small - so small in fact that if you printed the resistance value on them, it would be hard to read. To get around this problem, manufacturers print color-coded bands onto the resistors to denote their resistance values.
-  Each band acts as a digit of a number. For example, if they printed a brown band (value 1) followed by a green band (value 5), it would translate to the number 15.
-
-  The color bands are encoded as follows:
-    Black: 0
-    Brown: 1
-    Red: 2
-    Orange: 3
-    Yellow: 4
-    Green: 5
-    Blue: 6
-    Violet: 7
-    Grey: 8
-    White: 9
-
-  In resistor-color duo you decoded the first two colors. For instance: orange-orange got the main value 33.
-  The third color stands for how many zeros need to be added to the main value.
-  The main value plus the zeros gives us a value in ohms.
-  The program will take 3 colors as input,
-
-   For example:
-   - orange-orange-black would be 33 and no zeros, which becomes 33 ohms.
-   - orange-orange-red would be 33 and 2 zeros, which becomes 3300 ohms.
-   - orange-orange-orange would be 33 and 3 zeros, which becomes 33000 ohms.
-
-  This exercise is about translating the colors into a label:
-    "... ohms"
-
-  So an input of "orange", "orange", "black" should return:
-    "33 ohms"
-
-  When we get more than a thousand ohms, we say "kiloohms". So an input of "orange", "orange", "orange" should return:
-    "33 kiloohms"
-
-"""
-
 const NCOLORS = 3
-
 const UNIT = "ohm"
 
-const COLOR_MAP = Dict{Symbol,Integer}(
-    :Black => 0,
-    :Brown => 1,
-    :Red => 2,
-    :Orange => 3,
-    :Yellow => 4,
-    :Green => 5,
-    :Blue => 6,
-    :Violet => 7,
-    :Grey => 8,
-    :White => 9,
+const COLOR_MAP = Dict{String,Int}(
+    "black" => 0,
+    "brown" => 1,
+    "red" => 2,
+    "orange" => 3,
+    "yellow" => 4,
+    "green" => 5,
+    "blue" => 6,
+    "violet" => 7,
+    "grey" => 8,
+    "white" => 9,
 )
 
-const PREFIXES =
-    Dict{Integer,String}(1_000 => "kilo", 1_000_000 => "mega", 1_000_000_000 => "giga")
+# Ordered largest-to-smallest so the first exact divisor gives the largest SI prefix.
+const METRIC_PREFIXES = ((1_000_000_000, "giga"), (1_000_000, "mega"), (1_000, "kilo"))
 
+color_value(color::AbstractString) = begin
+    value = get(COLOR_MAP, lowercase(color), -1)
+    value ≥ 0 || throw(ArgumentError("unknown resistor color: \"$color\""))
+    value
+end
+
+"""
+    label(colors::AbstractVector{<:AbstractString}) -> String
+
+Return the resistance label for a resistor's first three color bands.
+
+The first two bands form a two-digit significand and the third band specifies the
+power-of-10 multiplier (number of trailing zeros). Extra bands beyond the third are
+ignored. Throws `ArgumentError` if fewer than three colors are supplied or if any
+band name is unrecognized. Color matching is case-insensitive.
+
+Exact multiples of `1_000`, `1_000_000`, and `1_000_000_000` ohms are formatted with
+`"kilo"`, `"mega"`, and `"giga"` prefixes respectively.
+"""
 function label(colors::AbstractVector{<:AbstractString})
     length(colors) ≥ NCOLORS ||
         throw(ArgumentError("expected at least $NCOLORS colors, got $(length(colors))"))
 
-    x, y, z = colors
-    ans = (get_value(x) * 10 + get_value(y)) * 10 ^ get_value(z)
+    c₁, c₂, c₃ = colors
+    value = (color_value(c₁) * 10 + color_value(c₂)) * 10^color_value(c₃)
     prefix = ""
 
-    if ans > 0
-        for fact ∈ keys(PREFIXES) |> collect |> a -> sort(a; rev = true)
-            if ans % fact == 0
-                ans ÷= fact
-                prefix = PREFIXES[fact]
+    if value > 0
+        for (scale, name) ∈ METRIC_PREFIXES
+            if value % scale == 0
+                value ÷= scale
+                prefix = name
                 break
             end
         end
     end
 
-    return string(ans, " ", prefix, ans == 1 ? UNIT : string(UNIT, "s"))
-end
-
-@inline function get_value(color::AbstractString)
-    key = Symbol(titlecase(color))
-    haskey(COLOR_MAP, key) || throw(ArgumentError("unknown resistor color: \"$color\""))
-    COLOR_MAP[key]
+    unit = value == 1 ? UNIT : "$(UNIT)s"
+    "$value $prefix$unit"
 end
