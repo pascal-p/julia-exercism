@@ -14,6 +14,10 @@ Return `true` if `year` is a leap year in the gregorian calendar.
 #   end
 # end
 
-function is_leap_year(year)
+function is_leap_year(year::Integer)
     return year % 400 == 0 || (year % 4 == 0 && year % 100 != 0)
+end
+
+function is_leap_year(::Bool)
+    throw(ArgumentError("year must be an integer, not Bool"))
 end
