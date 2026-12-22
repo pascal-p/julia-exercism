@@ -15,5 +15,5 @@ Return `true` if `year` is a leap year in the gregorian calendar.
 # end
 
 function is_leap_year(year)
-  return year % 400 == 0 || (year % 4 == 0 && year % 100 != 0)
+    return year % 400 == 0 || (year % 4 == 0 && year % 100 != 0)
 end
