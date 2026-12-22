@@ -1,53 +1,52 @@
-function check_valid(ch)
-    ch = lowercase(ch)
-    (ch < 'a' || ch > 'z') && ch != ' ' && throw(ArgumentError("Not a valid character"))
+_is_valid_char(ch::Char) = 'A' ≤ ch ≤ 'Z' || 'a' ≤ ch ≤ 'z' || ch == ' '
+
+function check_valid(ch::Char)
+    _is_valid_char(ch) || throw(ArgumentError("Not a valid character: $(repr(ch))"))
 end
 
-function encode(str::String)::String
-    length(str) == 0 && (return "")
+function encode(str::AbstractString)
+    peeled = Iterators.peel(str)
+    isnothing(peeled) && return ""
 
-    count = 1
-    pch, nstr = str[1], ""
+    pch, rest = peeled
     check_valid(pch)
+    count = 1
+    nstr = ""
 
-    for cch in str[2:end]
+    for cch ∈ rest
         check_valid(cch)
 
         if cch == pch
             count += 1
-
         else
             nstr = string(nstr, count > 1 ? count : "", pch)
             count, pch = 1, cch
         end
     end
 
-    # add last char, and implicitly return it
-    nstr = string(nstr, count > 1 ? count : "", pch)
+    string(nstr, count > 1 ? count : "", pch)
 end
 
-function decode(str::String)::String
-    length(str) == 0 && (return "")
-    check_valid(str[end])
+function decode(str::AbstractString)
+    isempty(str) && return ""
 
-    snum, num, dec = "", 0, ""
-    for cch in str
+    snum, dec = "", ""
+    for cch ∈ str
         if '0' ≤ cch ≤ '9'
-            snum = string(snum, cch)  # keep going
-
-        elseif 'a' ≤ lowercase(cch) ≤ 'z' || cch == ' '
-            if length(snum) > 0
-                num = parse(typeof(num), snum)
-                dec = string(dec, cch ^ num)
-                snum, num = "", 0  # reset
+            snum = string(snum, cch)
+        elseif _is_valid_char(cch)
+            if !isempty(snum)
+                num = parse(Int, snum)
+                dec = string(dec, cch^num)
+                snum = ""
             else
                 dec = string(dec, cch)
             end
-
         else
-            throw(ArgumentError("Not a valid character"))
+            throw(ArgumentError("Not a valid character: $(repr(cch))"))
         end
     end
 
+    isempty(snum) || throw(ArgumentError("Trailing count with no character: $(repr(snum))"))
     dec
 end
