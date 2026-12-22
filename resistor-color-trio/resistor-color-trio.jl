@@ -53,34 +53,32 @@ const COLOR_MAP = Dict{Symbol,Integer}(
     :White => 9,
 )
 
-const PREFIXES = Dict{Integer,String}(
-    1000 => "kilo",
-    1000000 => "mega", #?
-)
+const PREFIXES =
+    Dict{Integer,String}(1_000 => "kilo", 1_000_000 => "mega", 1_000_000_000 => "giga")
 
-function label(colors)
-    @assert length(colors) == NCOLORS
+function label(colors::AbstractVector{<:AbstractString})
+    length(colors) ≥ NCOLORS ||
+        throw(ArgumentError("expected at least $NCOLORS colors, got $(length(colors))"))
 
     x, y, z = colors
     ans = (get_value(x) * 10 + get_value(y)) * 10 ^ get_value(z)
     prefix = ""
 
-    for fact ∈ keys(PREFIXES) |> collect |> a -> sort(a; rev = true)
-        if ans % fact == 0
-            ans ÷= fact
-            prefix = PREFIXES[fact]
-            break
+    if ans > 0
+        for fact ∈ keys(PREFIXES) |> collect |> a -> sort(a; rev = true)
+            if ans % fact == 0
+                ans ÷= fact
+                prefix = PREFIXES[fact]
+                break
+            end
         end
     end
 
-    return string(
-        ans,
-        " ",
-        length(prefix) > 0 ? prefix : "",
-        ans > 1 ? string(UNIT, "s") : UNIT,
-    )
+    return string(ans, " ", prefix, ans == 1 ? UNIT : string(UNIT, "s"))
 end
 
-@inline function get_value(color::String)
-    get(COLOR_MAP, titlecase(color) |> Symbol, 0)
+@inline function get_value(color::AbstractString)
+    key = Symbol(titlecase(color))
+    haskey(COLOR_MAP, key) || throw(ArgumentError("unknown resistor color: \"$color\""))
+    COLOR_MAP[key]
 end
