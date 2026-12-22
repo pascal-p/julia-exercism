@@ -109,6 +109,15 @@ To raise a message with an exception, just write it as an argument to the except
 throw(ArgumentError("Meaningful message indicating the source of the error"))
 ```
 
+## Lessons learned
+
+- **Floor vs. round before denomination division:** `exch_value_helper` previously called `round(res; digits = 0)` instead of `floor(Int, res)`. When the fractional part was `≥ 0.5` near a denomination boundary (e.g., `99.8` with denomination `20`), `exchangeable_value` returned `100` (exceeding the budget) and `non_exchangeable_value` returned `-1`. Using `floor(Int, budget / exc_rate_spread)` preserves `exchangeable_value + non_exchangeable_value == whole` and `0 ≤ non_exchangeable_value < denomination`.
+- **Missing `get_number_of_bills`:** Implemented the missing `get_number_of_bills(budget, denomination)` function specified in section 4 using `floor(Int, budget / denomination)` with input guards.
+- **Concrete `Decimal` & type stability:** Replaced abstract `x::Real` in `Decimal` with concrete `x::Float64`, dropped the abstract `ExcVal` (`NamedTuple{(:raw, :exc),Tuple{Real,Integer}}`) return annotation, and used `(; whole, exc)` shorthand so `exch_value_helper` returns a concrete named tuple.
+- **Removed redundant `Unsigned` → `Signed` round-trip:** `get_value_of_bills`, `exchangeable_value`, and `non_exchangeable_value` converted `Integer` arguments through `Unsigned(...)` and back to `::Signed`, causing `MethodError` on `BigInt` and potential wrapping/conversion errors on small unsigned types. Accepting `Integer` directly with non-negative / positive guards fixes both.
+- **Input validation & `Bool` guards:** Added guards for `budget < 0`, `exchange_rate ≤ 0`, `denomination ≤ 0`, `exchanging_value < 0`, and `Bool <: Integer <: Real` across all public functions, throwing `ArgumentError` with descriptive messages.
+- **Idiomatic Julia & docstrings:** Removed the redundant `f = 100.0` multiply/divide in `exchange_money`, simplified `Base.show` with `isinteger(d.x)` and ternary syntax, used short-form `exchangeable_value`, and updated docstrings to match the actual signatures and behavior.
+
 ## Running the tests
 
 To run the tests, run `julia runtests.jl`

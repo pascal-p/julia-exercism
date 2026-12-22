@@ -26,6 +26,22 @@ a single line. Feel free to add your own code/tests to check for degenerate tria
 
 The Ruby Koans triangle project, parts 1 & 2 [http://rubykoans.com](http://rubykoans.com)
 
+## Lessons learned
+
+- **Removing unnecessary metaprogramming:** Replaced the fragile `@check_args` macro (which inspected AST structure and threw single-arg `DomainError(msg)` on negative sides) with a plain helper `_unpack_sides` and `_is_valid_triangle`.
+- **Consistent validity & zero-side bug:** Explicitly checking `a > 0 && b > 0 && c > 0` and `isfinite` fixed `is_isosceles([0, 0, 0])` and `is_isosceles([0, 2, 2])` returning `true`, rejected negative sides consistently as `false` instead of throwing, and ruled out `NaN` / `±Inf`.
+- **Overflow-safe, zero-allocation triangle inequality:** Sorting the three unpacked scalars in registers with three compare-and-swaps (`0 < a ≤ b ≤ c`) avoids allocating a sorted copy, and checking `a ≥ c - b` avoids integer overflow on `a + b` for values near `typemax(Int)`.
+- **Generic signatures & `Bool` guard:** Widened from `Vector{<:Number}` (which allowed `Complex` and rejected tuples/views) to `Union{AbstractVector{<:Real},Tuple{Vararg{Real}}}`, promoted mixed `Real` values via `promote(a, b, c)`, threw `ArgumentError` for `length(sides) ≠ 3`, and explicitly rejected `Bool` elements.
+- **Idiomatic Julia & docstrings:** Added `"""..."""` docstrings with 4-space indented signatures above `is_equilateral`, `is_isosceles`, and `is_scalene`, using implicit final returns, short-circuit guards, and Unicode operators (`≤`, `≥`, `≠`).
+
+## Interactive Notebook
+
+Launch the Pluto notebook from inside `triangle/`:
+
+```bash
+julia --project=.. -e 'using Pluto; Pluto.run(notebook="./triangle_pluto.jl")'
+```
+
 ## Version compatibility
 This exercise has been tested on Julia versions >=1.0.
 

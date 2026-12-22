@@ -43,6 +43,23 @@ And to total:
 
 Inspired by the Extreme Startup game [https://github.com/rchatley/extreme_startup](https://github.com/rchatley/extreme_startup)
 
+## Lessons learned
+
+- **Zero-allocation O(1) lookup table:** Replaced `Dict{Char,Int}` + regex `split`/`filter`/`join` + array comprehension with a 26-element `NTuple{26,Int}` (`LETTER_SCORES`) indexed by `letter_index(c)`. Using `nothing` as the default for optional `double_letter`/`triple_letter` kwargs avoids allocating empty `Vector{Char}`s on every call (`@allocated score("OxyphenButazone") == 0`).
+- **ASCII-only range checks vs. Unicode case-folding:** Checking `'A' ≤ c ≤ 'Z'` and `'a' ≤ c ≤ 'z'` directly avoids mis-scoring Unicode characters such as long-s `'ſ'` (where `uppercase('ſ') == 'S'`), `'é'`, and `'İ'`, which now cleanly score `0`.
+- **Generic signatures & concrete return type:** Generalized `String` / `Vector{Char}` to `AbstractString` / `AbstractVector{Char}` (supporting `SubString` and `@view`), and dropped the abstract `::Integer` return annotation so `score` always returns a concrete `Int`.
+- **Bitmask tracking for bonus letters:** Replaced `Dict{Char,Bool}` and `uppercase.(vopt)` allocations in bonus scoring with `UInt32` bitmasks (`bonus_mask`, `seen_mask`), and fixed the `length(vopt) > 2` validation gap so passing more than 2 bonus letters now consistently throws `AssertionError`.
+- **Docstring placement:** Moved docstrings *above* `function` definitions with 4-space indented signatures (strings inside a function body are discarded, not registered as docstrings in Julia).
+- **Preserved custom contract:** Kept the repository's existing `double_letter` / `triple_letter` extensions and `ArgumentError` tests for whitespace-containing or ASCII-letterless strings (`"#!@@!"`, `"la petite souris, ..."`).
+
+## Interactive Notebook
+
+Launch the Pluto notebook from inside `scrabble-score/`:
+
+```bash
+julia --project=.. -e 'using Pluto; Pluto.run(notebook="./scrabble-score_pluto.jl")'
+```
+
 ## Version compatibility
 This exercise has been tested on Julia versions >=1.0.
 

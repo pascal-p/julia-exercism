@@ -25,6 +25,21 @@ conversion, pretend it doesn't exist and implement it yourself.
 
 All of Computer Science [http://www.wolframalpha.com/input/?i=binary&a=*C.binary-_*MathWorld-](http://www.wolframalpha.com/input/?i=binary&a=*C.binary-_*MathWorld-)
 
+## Lessons learned
+
+- **UTF-8 safe iteration:** Replaced byte-index slicing (`str[1:(end-1)]` and `str[end]`, which throws `StringIndexError` on multi-byte characters) with direct character iteration (`for ch ∈ str`).
+- **Strict validation (no space stripping):** Removed `lstrip(str, [' ', '0'])`, which silently accepted leading spaces (`" 10"` → `3`, `"0 1"` → `1`) instead of returning `0`.
+- **Single-pass zero-allocating Horner's method:** Replaced `lstrip` + `parse(Int, ch)` + split last-character handling with `acc = Base.checked_add(Base.checked_mul(acc, 3), ch - '0')`, achieving 0 allocations and exact `OverflowError` detection beyond `typemax(Int)`.
+- **Concrete return type & dispatch:** Removed the abstract `::Integer` return-type annotation in favor of type-stable `Int` inference, generalized the string method to `AbstractString` (supporting `SubString`), and added a dedicated one-liner `trinary_to_decimal(ch::Char)` method.
+
+## Interactive Notebook
+
+Launch the Pluto notebook from inside `trinary/`:
+
+```bash
+julia --project=.. -e 'using Pluto; Pluto.run(notebook="./trinary_pluto.jl")'
+```
+
 ## Version compatibility
 This exercise has been tested on Julia versions >=1.0.
 

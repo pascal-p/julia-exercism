@@ -1,42 +1,64 @@
-# a convenience macro
-macro check_args(fn::Expr)
-  local x_ = if length(fn.args) ≥ 1 && typeof(fn.args[1].args[1]) != Symbol
-    fn.args[1].args[1].args[2] # with type hint
-  else
-    fn.args[1].args[2]         # w/o type hint
-  end
+const Sides = Union{AbstractVector{<:Real},Tuple{Vararg{Real}}}
 
-  # replace body
-  fn.args[2] = quote
-    length($(x_)) ≠ 3 && throw(DomainError("We need three positive number exactly"))
-    any(x -> x < zero(eltype($x_)), $(x_)) && throw(DomainError("We need three positive number exactly"))
+function _unpack_sides(sides::Sides)
+    length(sides) == 3 ||
+        throw(ArgumentError("triangle requires exactly 3 sides, got $(length(sides))"))
+    a, b, c = sides
+    (a isa Bool || b isa Bool || c isa Bool) &&
+        throw(ArgumentError("triangle side lengths cannot be Bool"))
+    promote(a, b, c)
+end
 
-    $(fn.args[2])
-  end
-
-  return fn
+function _is_valid_triangle(a::Real, b::Real, c::Real)::Bool
+    (a > 0 && b > 0 && c > 0) || return false
+    (isfinite(a) && isfinite(b) && isfinite(c)) || return false
+    # Sort in registers (zero allocations) so 0 < a ≤ b ≤ c.
+    a > b && ((a, b) = (b, a))
+    b > c && ((b, c) = (c, b))
+    a > b && ((a, b) = (b, a))
+    # Equivalent to a + b ≥ c, avoiding overflow on a + b (e.g. typemax(Int)).
+    a ≥ c - b
 end
 
 """
-The triangle inequality states that for any triangle, the sum of the lengths of any two sides must be ≥
-the length of the remaining side.
+    is_equilateral(sides) -> Bool
+
+Return `true` if `sides` (3 real numbers in a vector or tuple) forms a valid
+equilateral triangle (all three sides equal, finite, and strictly positive).
+
+Throws `ArgumentError` if `length(sides) ≠ 3` or if any side is a `Bool`.
 """
-check_triangle_inequality(x, y, z)::Bool = x + y ≥ z && x + z ≥ y && y + z ≥ x
-
-@check_args function is_equilateral(sides::Vector{<: Number})::Bool
-  all(x -> x == zero(eltype(sides)), sides) && return false
-  x, y, z = sides
-  x == y == z
+function is_equilateral(sides::Sides)::Bool
+    a, b, c = _unpack_sides(sides)
+    _is_valid_triangle(a, b, c) && a == b == c
 end
 
-@check_args function is_isosceles(sides::Vector{<: Number})::Bool
-  x, y, z = sides
-  !check_triangle_inequality(x, y, z) && return false
-  x == y || x == z || y == z
+"""
+    is_isosceles(sides) -> Bool
+
+Return `true` if `sides` (3 real numbers in a vector or tuple) forms a valid
+isosceles triangle (at least two sides equal, finite, strictly positive, and
+satisfying the triangle inequality `a + b ≥ c`).
+
+Degenerate triangles (`a + b == c`) are treated as valid.
+Throws `ArgumentError` if `length(sides) ≠ 3` or if any side is a `Bool`.
+"""
+function is_isosceles(sides::Sides)::Bool
+    a, b, c = _unpack_sides(sides)
+    _is_valid_triangle(a, b, c) && (a == b || a == c || b == c)
 end
 
-@check_args function is_scalene(sides::Vector{<: Number})::Bool
-  x, y, z = sides
-  !check_triangle_inequality(x, y, z) && return false
-  x ≠ y && x ≠ z && y ≠ z
+"""
+    is_scalene(sides) -> Bool
+
+Return `true` if `sides` (3 real numbers in a vector or tuple) forms a valid
+scalene triangle (all three sides distinct, finite, strictly positive, and
+satisfying the triangle inequality `a + b ≥ c`).
+
+Degenerate triangles (`a + b == c`) are treated as valid.
+Throws `ArgumentError` if `length(sides) ≠ 3` or if any side is a `Bool`.
+"""
+function is_scalene(sides::Sides)::Bool
+    a, b, c = _unpack_sides(sides)
+    _is_valid_triangle(a, b, c) && a ≠ b && a ≠ c && b ≠ c
 end

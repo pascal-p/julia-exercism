@@ -30,6 +30,21 @@ Resulting in 9 steps. So for input n = 12, the return value would be 9.
 
 An unsolved problem in mathematics named after mathematician Lothar Collatz [https://en.wikipedia.org/wiki/3x_%2B_1_problem](https://en.wikipedia.org/wiki/3x_%2B_1_problem)
 
+## Lessons learned
+
+- **Concrete return type & zero allocations:** Removed the abstract `::Unsigned` return annotation and `n_step::Unsigned = 0` boxing so `collatz_steps` returns a concrete, fully inferred `Int` with `0` allocations for fixed-width integers.
+- **Overflow protection & `BigInt` dispatch:** Kept `UInt128` widening so small types (`Int8`, `Int16`, `UInt64`, `Int64`) never overflow on `3n + 1`, and added checked arithmetic (`Base.checked_mul` / `Base.checked_add`) via `_next_collatz` so `typemax(Int128)` / `typemax(UInt128)` throw `OverflowError` instead of silently wrapping, while `BigInt` handles arbitrary-precision trajectories.
+- **Exact bit shift & `Bool` guard:** Replaced `n ÷ 2` with `n >> 1` for positive integers, fixed `DomainError(n, "n must be > 0")` to carry the offending value `n` in `err.val`, and added `collatz_steps(::Bool)` dispatch to reject `Bool <: Integer` with `ArgumentError`.
+- **Idiomatic style & docstring:** Added a `"""..."""` docstring above `collatz_steps`, switched to short-circuit guards (`n > 0 || throw(...)`) and implicit final returns, and used `∈` in `runtests.jl`.
+
+## Interactive Notebook
+
+Launch the Pluto notebook from inside `collatz-conjecture/`:
+
+```bash
+julia --project=.. -e 'using Pluto; Pluto.run(notebook="./collatz-conjecture_pluto.jl")'
+```
+
 ## Version compatibility
 This exercise has been tested on Julia versions >=1.0.
 

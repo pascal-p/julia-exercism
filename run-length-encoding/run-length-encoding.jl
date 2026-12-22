@@ -1,53 +1,77 @@
-function check_valid(ch)
-  ch = lowercase(ch)
-  (ch < 'a' || ch > 'z') && ch != ' ' && throw(ArgumentError("Not a valid character"))
+_is_valid_char(ch::AbstractChar) = 'A' ≤ ch ≤ 'Z' || 'a' ≤ ch ≤ 'z' || ch == ' '
+
+_check_valid(ch::AbstractChar) =
+    _is_valid_char(ch) || throw(ArgumentError("Not a valid character: $(repr(ch))"))
+
+function _write_run!(io::IOBuffer, ch::AbstractChar, count::Int)
+    count > 1 && print(io, count)
+    write(io, ch)
 end
 
-function encode(str::String)::String
-  length(str) == 0 && (return "")
+"""
+    encode(str::AbstractString) -> String
 
-  count = 1
-  pch, nstr = str[1], ""
-  check_valid(pch)
+Compress `str` using run-length encoding.
 
-  for cch in str[2:end]
-    check_valid(cch)
+Only ASCII letters (`'A'..'Z'`, `'a'..'z'`) and spaces (`' '`) are valid;
+any other character throws an `ArgumentError`.
+"""
+function encode(str::AbstractString)
+    peeled = Iterators.peel(str)
+    isnothing(peeled) && return ""
 
-    if cch == pch
-      count += 1
+    pch, rest = peeled
+    _check_valid(pch)
+    io = IOBuffer()
+    count = 1
 
-    else
-      nstr = string(nstr, count > 1 ? count : "", pch)
-      count, pch = 1, cch
+    for cch ∈ rest
+        _check_valid(cch)
+        if cch == pch
+            count += 1
+        else
+            _write_run!(io, pch, count)
+            count, pch = 1, cch
+        end
     end
-  end
 
-  # add last char, and implicitly return it
-  nstr = string(nstr, count > 1 ? count : "", pch)
+    _write_run!(io, pch, count)
+    String(take!(io))
 end
 
-function decode(str::String)::String
-  length(str) == 0 && (return "")
-  check_valid(str[end])
+"""
+    decode(str::AbstractString) -> String
 
-  snum, num, dec = "", 0, ""
-  for cch in str
-    if '0' ≤ cch ≤ '9'
-      snum = string(snum, cch)  # keep going
+Decompress a run-length encoded string `str`.
 
-    elseif 'a' ≤ lowercase(cch) ≤ 'z' || cch == ' '
-      if length(snum) > 0
-        num = parse(typeof(num), snum)
-        dec = string(dec, cch ^ num)
-        snum, num = "", 0  # reset
-      else
-        dec = string(dec, cch)
-      end
+Only ASCII digits (repeat counts), ASCII letters (`'A'..'Z'`, `'a'..'z'`),
+and spaces (`' '`) are valid; invalid characters or a trailing count with no
+following character throw an `ArgumentError`. Counts exceeding `typemax(Int)`
+throw an `OverflowError`.
+"""
+function decode(str::AbstractString)
+    isempty(str) && return ""
 
-    else
-      throw(ArgumentError("Not a valid character"))
+    io = IOBuffer()
+    count = 0
+    has_count = false
+
+    for cch ∈ str
+        if '0' ≤ cch ≤ '9'
+            count = Base.checked_add(Base.checked_mul(count, 10), Int(cch - '0'))
+            has_count = true
+        elseif _is_valid_char(cch)
+            reps = has_count ? count : 1
+            for _ ∈ 1:reps
+                write(io, cch)
+            end
+            count = 0
+            has_count = false
+        else
+            throw(ArgumentError("Not a valid character: $(repr(cch))"))
+        end
     end
-  end
 
-  dec
+    has_count && throw(ArgumentError("Trailing count with no character: $count"))
+    String(take!(io))
 end

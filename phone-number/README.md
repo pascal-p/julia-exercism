@@ -32,6 +32,21 @@ should all produce the output
 
 Event Manager by JumpstartLab [http://tutorials.jumpstartlab.com/projects/eventmanager.html](http://tutorials.jumpstartlab.com/projects/eventmanager.html)
 
+## Lessons learned
+
+- **Tightened NANP regex:** Replaced `\+?(1)?` (which accepted a bare `+` without country code `1`, e.g. `"+(223) 456-7890"`) with `(?:\+?1[\s.-]*)?`. Replaced loose optional paren classes `[\s\.\(\-]* ... [\)\s\.\-]*` (which accepted unbalanced or doubled parentheses like `"(223 456-7890"` and `"((223)) 456-7890"`) with mutually exclusive balanced alternatives `(?:\(\s*([2-9][0-9]{2})\s*\)|([2-9][0-9]{2}))`.
+- **Strict ASCII digits:** Used `[0-9]` explicitly instead of `\d` so non-ASCII Unicode digits (e.g. `'٢'`, `'١'`) are unambiguously rejected.
+- **Generic `AbstractString` support & lower allocations:** Specialized `clean(::Union{String,SubString{String}})` for zero-copy PCRE matching and added `clean(s::AbstractString) = clean(String(s))` so exotic `AbstractString` types (e.g. `Test.GenericString`) work without `MethodError`. Replaced `join(m.captures[2:end], "")` with `area = something(m.captures[1], m.captures[2])` and `string(area, m.captures[3], m.captures[4])` to avoid allocating a slice vector.
+- **Idiomatic Julia & docstring:** Added a standard docstring with 4-space indented signature `clean(phone_number::AbstractString) -> Union{String,Nothing}`, examples, short-circuit `m === nothing && return nothing` guard, implicit final return, and `∈` in `runtests.jl` loops.
+
+## Interactive Notebook
+
+Launch the Pluto notebook from inside `phone-number/`:
+
+```bash
+julia --project=.. -e 'using Pluto; Pluto.run(notebook="./phone-number_pluto.jl")'
+```
+
 ## Version compatibility
 This exercise has been tested on Julia versions >=1.0.
 

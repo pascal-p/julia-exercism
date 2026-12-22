@@ -1,21 +1,21 @@
+const NUCLEOTIDES = ('A', 'C', 'G', 'T')
+
 """
-  count_nucleotides(strand)
+    count_nucleotides(strand::AbstractString) -> Dict{Char,Int}
 
-The frequency of each nucleotide within `strand` as a dictionary.
+Return the frequency of each DNA nucleotide (`'A'`, `'C'`, `'G'`, `'T'`) in `strand`
+as a `Dict{Char,Int}`. Input is matched case-insensitively and normalized to uppercase.
 
-Invalid strands raise a `DomainError`.
+Throws a `DomainError` containing the offending character if `strand` contains any
+invalid nucleotide.
 """
-
-const Nucleotides = ('A', 'C', 'G', 'T',)
-
-function count_nucleotides(strand)
-  hsh = Dict(l => 0 for l in Nucleotides)
-
-  strand = uppercase(strand)
-  for ch in strand
-    ch ∉ Nucleotides && throw(DomainError(strand, "all letters must be in $(Nucleotides)"))
-    hsh[ch] += 1
-  end
-
-  return hsh
+function count_nucleotides(strand::AbstractString)
+    counts = Dict{Char,Int}('A' => 0, 'C' => 0, 'G' => 0, 'T' => 0)
+    for ch ∈ strand
+        uc = uppercase(ch)
+        uc ∈ NUCLEOTIDES ||
+            throw(DomainError(ch, "invalid nucleotide; expected one of $NUCLEOTIDES"))
+        counts[uc] += 1
+    end
+    counts
 end

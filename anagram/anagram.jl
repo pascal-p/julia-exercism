@@ -1,36 +1,44 @@
 """
-Given a candidate (subject) and a list of candidates return the
-  (sub)list of candidates that are anagram of subject
+    detect_anagrams(subject::AbstractString, candidates::AbstractVector{S}) where {S<:AbstractString} -> Vector{S}
 
+Return the unique elements of `candidates` that are case-insensitive anagrams
+of `subject`, excluding words identical to `subject` (ignoring case).
+
+Full-string `lowercase` is applied before measuring length and sorting
+characters so Unicode case expansions (such as `'İ'` → `"i\\u0307"`) are
+handled accurately.
+
+# Examples
+```julia
 julia> detect_anagrams("listen", ["enlists", "google", "inlets", "banana"])
-1-element view(::Vector{String}, 1:1) with eltype String:
+1-element Vector{String}:
  "inlets"
+```
 """
-function detect_anagrams(subject::AbstractString, candidates::AbstractVector{String})
-  subject_lw, subject_len = lowercase(subject), length(subject)
-  subject_char_sorted = str_arychar(subject)
-  ary::Vector{typeof(subject)} = fill("", length(candidates))
-  ix = 1
+function detect_anagrams(
+    subject::AbstractString,
+    candidates::AbstractVector{S},
+) where {S<:AbstractString}
+    (isempty(subject) || isempty(candidates)) && return S[]
 
-  for cand ∈ candidates
-    lowercase(cand) == subject_lw && continue ## Ignore case
-    length(cand) ≠ subject_len && continue    ## Ignore ≠ length
+    subject_lw = lowercase(subject)
+    subject_len = length(subject_lw)
+    subject_key = char_key(subject_lw)
+    result = S[]
 
-    if subject_char_sorted == str_arychar(cand) && cand ∉ ary[1:ix-1]
-      ary[ix] = cand
-      ix += 1
+    for cand ∈ candidates
+        cand_lw = lowercase(cand)
+        (cand_lw == subject_lw || length(cand_lw) ≠ subject_len) && continue
+
+        if char_key(cand_lw) == subject_key && cand ∉ result
+            push!(result, cand)
+        end
     end
-  end
 
-  view(ary, 1:ix-1)
+    result
 end
 
-detect_anagrams(::Any, ::Any) = throw(ArgumentError("Expecting a string and a vector of strings"))
+detect_anagrams(::Any, ::Any) =
+    throw(ArgumentError("Expecting a string and a vector of strings"))
 
-@inline function str_arychar(input::AbstractString)
-  ch_ary = fill(' ', length(input)) # pre-allocate
-  for (ix, ch) ∈ enumerate(input)   # fill
-    ch_ary[ix] = ch |> lowercase
-  end
-  ch_ary |> sort
-end
+char_key(s::AbstractString) = sort!(collect(s))
