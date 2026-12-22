@@ -31,40 +31,34 @@ Body::String
 └──       return %17
 """
 
-const MAP = Dict{Integer, Symbol}(
-  3 => :Pling,
-  5 => :Plang,
-  7 => :Plong
-)
+const MAP = Dict{Integer,Symbol}(3 => :Pling, 5 => :Plang, 7 => :Plong)
 
 const FACTORS = keys(MAP) |> collect |> v -> sort(v)
 
 
 function raindrops(num::Integer)::String
-  num ≤ 1 && return string(num)
-  num ∈ FACTORS && return MAP[num] |> string
+    num ≤ 1 && return string(num)
+    num ∈ FACTORS && return MAP[num] |> string
 
-  res = decomp(num)
-  length(res) == 0 ? string(num) : join(res, "")
+    res = decomp(num)
+    length(res) == 0 ? string(num) : join(res, "")
 end
 
 function decomp(num::Integer)::Vector{String}
-  res = Vector{String}()
-  ix = 1
-  while ix ≤ length(FACTORS)
-    f = FACTORS[ix]
+    res = Vector{String}()
+    ix = 1
+    while ix ≤ length(FACTORS)
+        f = FACTORS[ix]
 
-    if num % f == 0
-      push!(res, MAP[f] |> string)
+        if num % f == 0
+            push!(res, MAP[f] |> string)
 
-      while num % f == 0
-        num ÷= f
-      end
+            while num % f == 0
+                num ÷= f
+            end
+        end
+        ix += 1
+        # not interested by any factor other than FACTORS
     end
-    ix += 1
-    # not interested by any factor other than FACTORS
-  end
-  res
+    res
 end
-
-
