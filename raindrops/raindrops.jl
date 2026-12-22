@@ -1,59 +1,23 @@
+const SOUNDS = ((3, "Pling"), (5, "Plang"), (7, "Plong"))
 
-# type stability check
 """
-julia> include("raindrops.jl")
-decomp (generic function with 1 method)
+    raindrops(number::Integer) -> String
 
-julia> @code_warntype raindrops(53)
-Variables
-  #self#::Core.Const(raindrops)
-  num::Int64
-  res::Vector{String}
+Convert `number` into a raindrop sound string based on its factors 3, 5, and 7:
 
-Body::String
-1 ─       Core.NewvarNode(:(res))
-│   %2  = (num ≤ 1)::Bool
-└──       goto #3 if not %2
-2 ─ %4  = Main.string(num)::String
-└──       return %4
-3 ─ %6  = (num ∈ Main.FACTORS)::Union{Missing, Bool}
-└──       goto #5 if not %6
-4 ─ %8  = Base.getindex(Main.MAP, num)::Symbol
-│   %9  = (%8 |> Main.string)::String
-└──       return %9
-5 ─       (res = Main.decomp(num))
-│   %12 = Main.length(res)::Int64
-│   %13 = (%12 == 0)::Bool
-└──       goto #7 if not %13
-6 ─ %15 = Main.string(num)::String
-└──       return %15
-7 ─ %17 = Main.join(res, "")::String
-└──       return %17
+- Factor 3 → `"Pling"`
+- Factor 5 → `"Plang"`
+- Factor 7 → `"Plong"`
+- Otherwise → the decimal digits of `number`
+
+Rejects `Bool` (which is a subtype of `Integer` in Julia) with an `ArgumentError`.
 """
-
-const MAP = Dict{Integer,Symbol}(3 => :Pling, 5 => :Plang, 7 => :Plong)
-
-const FACTORS = keys(MAP) |> collect |> v -> sort(v)
-
+function raindrops(number::Integer)
+    io = IOBuffer()
+    for (factor, sound) ∈ SOUNDS
+        iszero(number % factor) && print(io, sound)
+    end
+    iszero(position(io)) ? string(number) : String(take!(io))
+end
 
 raindrops(::Bool) = throw(ArgumentError("expected an integer, not Bool"))
-
-function raindrops(num::Integer)::String
-    res = decomp(num)
-    length(res) == 0 ? string(num) : join(res, "")
-end
-
-function decomp(num::Integer)::Vector{String}
-    res = Vector{String}()
-    ix = 1
-    while ix ≤ length(FACTORS)
-        f = FACTORS[ix]
-
-        if iszero(num % f)
-            push!(res, MAP[f] |> string)
-        end
-        ix += 1
-        # not interested by any factor other than FACTORS
-    end
-    res
-end
