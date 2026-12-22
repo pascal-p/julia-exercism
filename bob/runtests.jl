@@ -74,31 +74,31 @@ response = Dict(
 )
 
 @testset "questions" begin
-    @testset "$question" for question in questions
+    @testset "$question" for question ∈ questions
         @test bob(question) == response[:question]
     end
 end
 
 @testset "yelling" begin
-    @testset "$yell" for yell in yells
+    @testset "$yell" for yell ∈ yells
         @test bob(yell) == response[:yelling]
     end
 end
 
 @testset "silence" begin
-    @testset "$silence" for silence in silences
+    @testset "$silence" for silence ∈ silences
         @test bob(silence) == response[:silence]
     end
 end
 
 @testset "misc" begin
-    @testset "$misc" for misc in miscs
+    @testset "$misc" for misc ∈ miscs
         @test bob(misc) == response[:misc]
     end
 end
 
 @testset "forceful questions" begin
-    @testset "$question" for question in forceful_questions
+    @testset "$question" for question ∈ forceful_questions
         @test bob(question) == response[:forceful_question]
     end
 end

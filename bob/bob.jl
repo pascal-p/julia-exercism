@@ -1,44 +1,30 @@
-"""
-Bob is a lackadaisical teenager. In conversation, his responses are very limited.
-
-Bob answers 'Sure.' if you ask him a question, such as "How are you?".
-He answers 'Whoa, chill out!' if you YELL AT HIM (in all capitals).
-He answers 'Calm down, I know what I'm doing!' if you yell a question at him.
-He says 'Fine. Be that way!' if you address him without actually saying anything.
-He answers 'Whatever.' to anything else.
-
-Bob's conversational partner is a purist when it comes to written communication and always follows normal rules regarding sentence punctuation in English.
-"""
-
-# NOTE: punctuation ! ' # S % & ' ( ) * + , - . / : ; < = > ? @ [ / ] ^ _ { | } ~
-
-const RESP = Dict{Symbol,String}(
-    :question => "Sure.",
-    :yelling => "Whoa, chill out!",
-    :silence => "Fine. Be that way!",
-    :misc => "Whatever.",
-    :forceful_question => "Calm down, I know what I'm doing!",
+const RESPONSES = (
+    question = "Sure.",
+    yelling = "Whoa, chill out!",
+    silence = "Fine. Be that way!",
+    misc = "Whatever.",
+    forceful_question = "Calm down, I know what I'm doing!",
 )
 
+"""
+    bob(stimulus::AbstractString) -> String
+
+Return Bob's response to `stimulus` based on whether it is silence, a yelled
+question, yelling, a question, or anything else.
+
+A message counts as yelling when it contains at least one uppercase Unicode
+letter and no lowercase Unicode letters; caseless scripts (e.g. CJK) and
+strings containing only digits or punctuation do not trigger yelling.
+"""
 function bob(stimulus::AbstractString)
     s = strip(stimulus)
-    isempty(s) && return RESP[:silence]
+    isempty(s) && return RESPONSES.silence
 
     is_question = endswith(s, '?')
     is_yelling = any(isuppercase, s) && !any(islowercase, s)
 
-    if is_yelling && is_question
-        RESP[:forceful_question]
-    elseif is_yelling
-        RESP[:yelling]
-    elseif is_question
-        RESP[:question]
-    else
-        RESP[:misc]
-    end
+    is_yelling && is_question && return RESPONSES.forceful_question
+    is_yelling && return RESPONSES.yelling
+    is_question && return RESPONSES.question
+    RESPONSES.misc
 end
-
-# match(r"\A[A-Z0-9\s!'#\$%&\(\)\*\+\,\-\./:;<=>@\[\]\\^_\{\|\}~]+\?\z]+\z", stimulus) !== nothing
-# !all(l -> uppercase(l) == l, stimulus)
-# !all(l -> match(r"\A[!\?'#\$%&\(\)\*\+\,\-\./:;<=>@\[\]\\^_\{\|\}~]+\z", string(l)), stimulus) &&  # not punctuation only!
-# !all(l -> match(r"\A[0-9!\?'#\$%&\(\)\*\+\,\-\./:;<=>@\[\]\\^_\{\|\}~]+\z", string(l)), stimulus) # not digit nor punctuation only
