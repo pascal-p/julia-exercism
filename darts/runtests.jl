@@ -60,4 +60,46 @@ end
     @test_throws DomainError score(".5", "-4.2")
 
     @test_throws DomainError score("bar", "foo")
+
+    @test_throws DomainError score(1 + 2im, 0)
+
+    @test_throws ArgumentError score(true, false)
+    @test_throws ArgumentError score(true, 0)
+    @test_throws ArgumentError score(0, false)
+end
+
+@testset "Exact ring boundaries and Pythagorean triples" begin
+    @test score(1, 0) == 10
+    @test score(-1, 0) == 10
+    @test score(0, 1) == 10
+    @test score(3, 4) == 5
+    @test score(-3, -4) == 5
+    @test score(5, 0) == 5
+    @test score(0, -5) == 5
+    @test score(6, 8) == 1
+    @test score(-8, 6) == 1
+    @test score(10, 0) == 1
+    @test score(-10, 0) == 1
+    @test score(0, -10) == 1
+end
+
+@testset "Overflow, NaN, and Inf" begin
+    @test score(10^10, 0) == 0
+    @test score(typemax(Int64), 0) == 0
+    @test score(typemin(Int64), 0) == 0
+    @test score(1e200, 0.0) == 0
+    @test score(Inf, 0) == 0
+    @test score(0, -Inf) == 0
+    @test score(NaN, 0) == 0
+    @test score(0, NaN) == 0
+    @test score(NaN, NaN) == 0
+end
+
+@testset "Mixed Real types" begin
+    @test score(0, 1.0) == 10
+    @test score(3, 4.0) == 5
+    @test score(3 // 5, 4 // 5) == 10
+    @test score(3 // 5, 4.0) == 5
+    @test score(big(10)^30, 0) == 0
+    @test score(Float32(0.5), Float64(0.5)) == 10
 end
