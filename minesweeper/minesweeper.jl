@@ -1,55 +1,76 @@
-const VALID_CHARS = (' ', '*')
+const EMPTY_CELL = UInt8(' ')
+const MINE_CELL = UInt8('*')
 
+"""
+    annotate(minefield::AbstractVector{<:AbstractString}) -> Vector{String}
+
+Return a new minefield with each empty cell (`' '`) replaced by the count of
+adjacent mines (`'*'`). Cells with zero adjacent mines remain blank, mines
+remain `'*'`, and `minefield` is never mutated or aliased.
+
+Throws `ArgumentError` if rows differ in length or contain characters other
+than `' '` and `'*'`.
+"""
 function annotate(minefield::AbstractVector{<:AbstractString})::Vector{String}
     nr = length(minefield)
     nr == 0 && return String[]
 
-    nc = length(minefield[1])
-    check_same_length(minefield, nc)
-    check_invalid_chars(minefield)
-
+    nc = ncodeunits(first(minefield))
+    check_minefield(minefield, nc)
     nc == 0 && return fill("", nr)
 
+    row_inds = axes(minefield, 1)
     result = Vector{String}(undef, nr)
-    for r = 1:nr
+    for (out_ix, ix) ∈ enumerate(row_inds)
+        bytes = codeunits(minefield[ix])
         buf = Vector{UInt8}(undef, nc)
-        for c = 1:nc
-            if minefield[r][c] == '*'
-                buf[c] = UInt8('*')
-                continue
+        for jx ∈ 1:nc
+            if bytes[jx] == MINE_CELL
+                buf[jx] = MINE_CELL
+            else
+                cnt = count_adjacent_mines(minefield, ix, jx, row_inds, nc)
+                buf[jx] = cnt > 0 ? UInt8('0') + UInt8(cnt) : EMPTY_CELL
             end
-
-            cnt = 0
-            for (x, y) in neighbors(r, c, nr, nc)
-                minefield[x][y] == '*' && (cnt += 1)
-            end
-            buf[c] = cnt > 0 ? UInt8('0' + cnt) : UInt8(' ')
         end
-        result[r] = String(buf)
+        result[out_ix] = String(buf)
     end
     result
 end
 
-function annotate(minefield::AbstractVector)::Vector{String}
-    isempty(minefield) && return String[]
-    throw(ArgumentError("minefield rows must be strings"))
-end
+"""
+    annotate(minefield::AbstractVector) -> Vector{String}
 
-function check_same_length(minefield::AbstractVector{<:AbstractString}, nc::Integer)
-    all(l -> length(l) == nc, minefield) ||
-        throw(ArgumentError("Lines must have the same length"))
-end
+Return a fresh `String[]` for empty untyped vectors (such as `[]`), or throw
+`ArgumentError` if a non-empty vector contains non-string elements.
+"""
+annotate(minefield::AbstractVector)::Vector{String} =
+    isempty(minefield) ? String[] : throw(ArgumentError("minefield rows must be strings"))
 
-function check_invalid_chars(minefield::AbstractVector{<:AbstractString})
-    for line in minefield, ch in line
-        ch ∉ VALID_CHARS && throw(ArgumentError("Invalid character detected"))
+function check_minefield(minefield::AbstractVector{<:AbstractString}, nc::Integer)
+    for line ∈ minefield
+        ncodeunits(line) == nc ||
+            throw(ArgumentError("minefield rows must have the same length"))
+        for byte ∈ codeunits(line)
+            (byte == EMPTY_CELL || byte == MINE_CELL) ||
+                throw(ArgumentError("invalid character in minefield"))
+        end
     end
 end
 
-# returns a generator
-function neighbors(row::Integer, col::Integer, nr::Integer, nc::Integer)
-    (
-        (r, c) for r ∈ (row-1):(row+1), c ∈ (col-1):(col+1) if
-        1 ≤ r ≤ nr && 1 ≤ c ≤ nc && !(r == row && c == col)
-    )
+function count_adjacent_mines(
+    minefield::AbstractVector{<:AbstractString},
+    row::Integer,
+    col::Integer,
+    row_inds::AbstractUnitRange{<:Integer},
+    nc::Integer,
+)::Int
+    cnt = 0
+    for rx ∈ max(first(row_inds), row-1):min(last(row_inds), row+1)
+        bytes = codeunits(minefield[rx])
+        for cx ∈ max(1, col-1):min(nc, col+1)
+            (rx == row && cx == col) && continue
+            bytes[cx] == MINE_CELL && (cnt += 1)
+        end
+    end
+    cnt
 end
