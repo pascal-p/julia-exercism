@@ -12,40 +12,43 @@ Bob's conversational partner is a purist when it comes to written communication 
 
 # NOTE: punctuation ! ' # S % & ' ( ) * + , - . / : ; < = > ? @ [ / ] ^ _ { | } ~
 
-const RESP = Dict{Symbol, String}(
-  :question => "Sure.",
-  :yelling => "Whoa, chill out!",
-  :silence => "Fine. Be that way!",
-  :misc => "Whatever.",
-  :forceful_question => "Calm down, I know what I'm doing!",
+const RESP = Dict{Symbol,String}(
+    :question => "Sure.",
+    :yelling => "Whoa, chill out!",
+    :silence => "Fine. Be that way!",
+    :misc => "Whatever.",
+    :forceful_question => "Calm down, I know what I'm doing!",
 )
 
 function bob(stimulus::AbstractString)
-  stimulus = stimulus |> strip
+    stimulus = stimulus |> strip
 
-  if match(r"\A[\s\n\r]*\z", stimulus) !== nothing
-    return RESP[:silence]
+    if match(r"\A[\s\n\r]*\z", stimulus) !== nothing
+        return RESP[:silence]
 
-  elseif uppercase(stimulus) == stimulus && match(r"[A-Za-z]", stimulus) !== nothing
-    return bob_uppercase(stimulus)
+    elseif uppercase(stimulus) == stimulus && match(r"[A-Za-z]", stimulus) !== nothing
+        return bob_uppercase(stimulus)
 
-  else # no all uppercase
-    match(r"\A[A-Z]?[\w\s!'#\$%&\(\)\*\+,\-./:;<=>@\[\]\^_\{\|\}~\"]+\?\z", stimulus) !== nothing && return RESP[:question]
+    else # no all uppercase
+        match(
+            r"\A[A-Z]?[\w\s!'#\$%&\(\)\*\+,\-./:;<=>@\[\]\^_\{\|\}~\"]+\?\z",
+            stimulus,
+        ) !== nothing && return RESP[:question]
 
-    RESP[:misc]
-  end
+        RESP[:misc]
+    end
 end
 
 @inline function bob_uppercase(stimulus::AbstractString)
-  if match(r"\?\z", stimulus) !== nothing
-    return RESP[:forceful_question]
+    if match(r"\?\z", stimulus) !== nothing
+        return RESP[:forceful_question]
 
-  elseif match(r"\A[^a-z]+\z", stimulus) !== nothing
-    # all but lowercase char !
-    return RESP[:yelling]
-  end
+    elseif match(r"\A[^a-z]+\z", stimulus) !== nothing
+        # all but lowercase char !
+        return RESP[:yelling]
+    end
 
-  RESP[:misc]
+    RESP[:misc]
 end
 
 # match(r"\A[A-Z0-9\s!'#\$%&\(\)\*\+\,\-\./:;<=>@\[\]\\^_\{\|\}~]+\?\z]+\z", stimulus) !== nothing
