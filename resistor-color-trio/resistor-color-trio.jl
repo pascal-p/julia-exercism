@@ -40,44 +40,47 @@ const NCOLORS = 3
 
 const UNIT = "ohm"
 
-const COLOR_MAP = Dict{Symbol, Integer}(
-  :Black => 0,
-  :Brown => 1,
-  :Red => 2,
-  :Orange => 3,
-  :Yellow => 4,
-  :Green => 5,
-  :Blue => 6,
-  :Violet => 7,
-  :Grey => 8,
-  :White => 9
+const COLOR_MAP = Dict{Symbol,Integer}(
+    :Black => 0,
+    :Brown => 1,
+    :Red => 2,
+    :Orange => 3,
+    :Yellow => 4,
+    :Green => 5,
+    :Blue => 6,
+    :Violet => 7,
+    :Grey => 8,
+    :White => 9,
 )
 
-const PREFIXES = Dict{Integer, String}(
-  1000 => "kilo",
-  1000000 => "mega" #?
+const PREFIXES = Dict{Integer,String}(
+    1000 => "kilo",
+    1000000 => "mega", #?
 )
 
 function label(colors)
-  @assert length(colors) == NCOLORS
+    @assert length(colors) == NCOLORS
 
-  x, y, z = colors
-  ans = (get_value(x) * 10 + get_value(y)) * 10 ^ get_value(z)
-  prefix = ""
+    x, y, z = colors
+    ans = (get_value(x) * 10 + get_value(y)) * 10 ^ get_value(z)
+    prefix = ""
 
-  for fact ∈ keys(PREFIXES) |> collect |> a -> sort(a; rev=true)
-    if ans % fact == 0
-      ans ÷= fact
-      prefix = PREFIXES[fact]
-      break
+    for fact ∈ keys(PREFIXES) |> collect |> a -> sort(a; rev = true)
+        if ans % fact == 0
+            ans ÷= fact
+            prefix = PREFIXES[fact]
+            break
+        end
     end
-  end
 
-  return string(ans, " ",
-                length(prefix) > 0 ? prefix : "",
-                ans > 1 ? string(UNIT, "s") : UNIT)
+    return string(
+        ans,
+        " ",
+        length(prefix) > 0 ? prefix : "",
+        ans > 1 ? string(UNIT, "s") : UNIT,
+    )
 end
 
 @inline function get_value(color::String)
-  get(COLOR_MAP, titlecase(color) |> Symbol, 0)
+    get(COLOR_MAP, titlecase(color) |> Symbol, 0)
 end
