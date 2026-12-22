@@ -68,3 +68,11 @@ Implement the `list_inventory()` function that takes an inventory and returns a 
 >>> list_inventory(Dict{String, UInt}("coal" => UInt(7), "wood" => UInt(11), "diamond" => UInt(2), "iron" => UInt(7), "silver" => UInt(0)))
 [('coal', UInt(7)), ('diamond', UInt(2)), ('iron', UInt(7)), ('wood', UInt(11))]
 ```
+
+## Lessons learned
+
+- **Deterministic sorting in `list_inventory`:** `Dict` iteration order is arbitrary (hash-dependent) and changed across Julia versions, causing `list_inventory` to fail its test on Julia 1.13. Sorted the filtered output with `sort!(...; by = first)` and matched the sorted order expected by the specification.
+- **Concrete empty return types:** Explicitly typed the filtered comprehension as `Tuple{K,V}[(k, v) for (k, v) ∈ inventory if v > zero(V)]` so empty or all-zero inventories always return a concrete `Vector{Tuple{K,V}}`.
+- **Generic signatures & type stability:** Replaced concrete `Dict{String,UInt}` / `Vector{String}` annotations and redundant return-type assertions with `AbstractDict{K,V}` / `AbstractVector` and `zero(V)` / `one(V)` arithmetic, so views (`@view`) and other integer value types (`Int`, `UInt`, etc.) work seamlessly.
+- **Idiomatic `Base` dict operations:** Replaced `haskey` + `if`/`else` + `get!` loops with `get(inventory, item, zero(V)) + one(V)` in `add_items!`, replaced multi-lookup `haskey` / indexing in `decrement_items!` with a single type-stable `get` read and zero-clamping guard, simplified `remove_item!` to `delete!(inventory, item)`, and delegated `create_inventory` to `add_items!(Dict{eltype(items),UInt}(), items)`.
+- **Documentation & edge-case coverage:** Added triple-quoted docstrings with 4-space indented signatures above all public functions, plus tests covering empty inputs, clamping at zero without `UInt` underflow, ignoring missing items, mutating in-place identity (`===`), concrete empty return types, and `AbstractDict` / `AbstractVector` inputs.
