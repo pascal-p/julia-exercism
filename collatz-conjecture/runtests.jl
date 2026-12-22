@@ -55,3 +55,41 @@ include("collatz-conjecture.jl")
     @test_throws DomainError collatz_steps(0)
     @test_throws DomainError collatz_steps(-15)
 end
+
+@testset "Edge cases" begin
+    @test collatz_steps(1) === 0
+    @test collatz_steps(Int8(1)) === 0
+    @test collatz_steps(UInt8(1)) === 0
+    @test collatz_steps(BigInt(1)) === 0
+    @test collatz_steps(12) isa Int
+
+    # DomainError carries the offending value
+    @test_throws DomainError(0, "n must be > 0") collatz_steps(0)
+    @test_throws DomainError(-15, "n must be > 0") collatz_steps(-15)
+    @test_throws DomainError(BigInt(0), "n must be > 0") collatz_steps(BigInt(0))
+    @test_throws DomainError(BigInt(-7), "n must be > 0") collatz_steps(BigInt(-7))
+    @test_throws DomainError(typemin(Int), "n must be > 0") collatz_steps(typemin(Int))
+
+    # Bool <: Integer must be rejected
+    @test_throws ArgumentError collatz_steps(true)
+    @test_throws ArgumentError collatz_steps(false)
+
+    # Small signed/unsigned integer types must not overflow on 3n + 1
+    @test collatz_steps(Int8(27)) == 111
+    @test collatz_steps(UInt8(27)) == 111
+    @test collatz_steps(Int16(871)) == 178
+    @test collatz_steps(UInt16(871)) == 178
+    @test collatz_steps(typemax(Int8)) == 46
+    @test collatz_steps(typemax(UInt8)) == 47
+    @test collatz_steps(typemax(Int16)) == 129
+    @test collatz_steps(typemax(UInt16)) == 130
+
+    # 64-bit extremes match BigInt
+    @test collatz_steps(typemax(Int64)) == 862
+    @test collatz_steps(typemax(UInt64)) == 863
+
+    # 128-bit overflow throws OverflowError instead of silently wrapping
+    @test_throws OverflowError collatz_steps(typemax(Int128))
+    @test_throws OverflowError collatz_steps(typemax(UInt128))
+    @test collatz_steps(BigInt(typemax(UInt128))) == 1661
+end
