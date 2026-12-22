@@ -18,14 +18,14 @@ const POW_LIM = 40
 ##      BigInt(9) ^ 40 == 147808829414345923316083210206383297601
 
 function isarmstrong(n::Integer)::Bool
-  sn = string(n)
-  x = length(sn)  # the exponent
+    sn = string(n)
+    x = length(sn)  # the exponent
 
-  s = if x < POW_LIM
-    map(d -> parse(UInt128, d) ^ x, collect(sn)) |> sum
-  else
-    map(d -> parse(BigInt, d) ^ x, collect(sn)) |> sum
-  end
+    s = if x < POW_LIM
+        map(d -> parse(UInt128, d) ^ x, collect(sn)) |> sum
+    else
+        map(d -> parse(BigInt, d) ^ x, collect(sn)) |> sum
+    end
 
-  return n == s
+    return n == s
 end
