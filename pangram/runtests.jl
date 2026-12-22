@@ -63,3 +63,20 @@ end
 @testset "letters that aren't part of ASCII" begin
     @test !ispangram("the 1 qüick bröwn föx jümps över the 2 läzy dögs")
 end
+
+@testset "edge cases" begin
+    @test ispangram("abcdefghijklmnopqrstuvwxyz")
+    @test ispangram("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+    @test ispangram("aBcDeFgHiJkLmNoPqRsTuVwXyZ")
+    @test !ispangram("bcdefghijklmnopqrstuvwxyz")
+    @test !ispangram("abcdefghijklmnopqrstuvwxy")
+    @test !ispangram("abcdéfghijklmnopqrstuvwxyz")
+    @test !ispangram("abcdefghijklmnopqrßtuvwxyz")
+    @test !ispangram("abcdefghİjklmnopqrstuvwxyz")
+    @test !ispangram("abcdefghijklmnopqrſuvwxyz")
+    @test ispangram(SubString("xxxabcdefghijklmnopqrstuvwxyzxxx", 4:29))
+    @test !ispangram(SubString("xxxabcdefghijklmnopqrstuvwxyxxx", 4:28))
+    @test ispangram("abcdefghijklmnopqrstuvwxyz" * repeat("!", 1000))
+    @test ispangram("abcdefghijklmnopqrstuvwxyz") isa Bool
+    @test ispangram("") isa Bool
+end
