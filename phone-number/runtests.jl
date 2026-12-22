@@ -29,10 +29,14 @@ const valid_digit_num =
     ("+1 (613)-995-0253", "613-995-0253", "1 613 995 0253", "613.995.0253")
 
 const invalid_num = (
+    "",
+    "   ",
     "123456789",
     "1223456789",
     "22234567890",
     "321234567890",
+    "122234567890",
+    "123456789012",
     "223-abc-7890",
     "223-@:!-7890",
     "(023) 456-7890",
@@ -43,6 +47,21 @@ const invalid_num = (
     "1 (123) 456-7890",
     "1 (223) 056-7890",
     "1 (223) 156-7890",
+    "+(223) 456-7890",
+    "+2234567890",
+    "++1 223 456 7890",
+    "+2 223 456 7890",
+    "2 (223) 456-7890",
+    "0 (223) 456-7890",
+    "(223 456-7890",
+    "223) 456-7890",
+    "((223)) 456-7890",
+    "223-(456)-7890",
+    "223+456-7890",
+    "1+2234567890",
+    "٢23-456-7890",
+    "223-456-789٢",
+    "١2234567890",
 )
 
 @testset "clean 10-digit number" begin
@@ -67,4 +86,12 @@ end
     @testset "$number" for number in valid_digit_num
         @test clean(number) == "6139950253"
     end
+end
+
+@testset "string types and whitespace" begin
+    sub = SubString("call (223) 456-7890 now", 6, 19)
+    @test clean(sub) == expected_number
+    @test clean(Test.GenericString("(223) 456-7890")) == expected_number
+    @test clean("\t 1-223-456-7890 \t") == expected_number
+    @test clean("223-456-7890") isa String
 end

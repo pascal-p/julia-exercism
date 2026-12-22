@@ -1,5 +1,5 @@
 const NANP =
-    r"\A\s*\+?(1)?[\s\.\(\-]*([2-9]\d{2})[\)\s\.\-]*([2-9]\d{2})[\s\.\-]*(\d{4})\s*\z"
+    r"\A\s*(?:\+?1[\s.-]*)?(?:\(\s*([2-9][0-9]{2})\s*\)|([2-9][0-9]{2}))[\s.-]*([2-9][0-9]{2})[\s.-]*([0-9]{4})\s*\z"
 
 """
 NANP numbers are ten-digit numbers consisting of a three-digit Numbering Plan Area code, commonly known as area code,
@@ -21,9 +21,12 @@ or example, the inputs
 should all produce the output
     6139950253
 """
-function clean(phone_number)
+function clean(phone_number::Union{String,SubString{String}})
     m = match(NANP, phone_number)
     m === nothing && return nothing
 
-    join(m.captures[2:end], "")
+    area = something(m.captures[1], m.captures[2])
+    string(area, m.captures[3], m.captures[4])
 end
+
+clean(phone_number::AbstractString) = clean(String(phone_number))
