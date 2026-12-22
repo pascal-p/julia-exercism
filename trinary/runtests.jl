@@ -72,8 +72,47 @@ end
     @test trinary_to_decimal("carrot") == 0
 end
 
+@testset "trinary 102012 is decimal 302" begin
+    @test trinary_to_decimal("102012") == 302
+end
+
 @testset "invalid numbers with letters/symbols as input returns 0" begin
     @test trinary_to_decimal("0a1b2c") == 0
 
     @test trinary_to_decimal("-112") == 0
+    @test trinary_to_decimal("+112") == 0
+    @test trinary_to_decimal(" 10") == 0
+    @test trinary_to_decimal("10 ") == 0
+    @test trinary_to_decimal("1 0") == 0
+    @test trinary_to_decimal("0 1") == 0
+    @test trinary_to_decimal("   ") == 0
+    @test trinary_to_decimal("3") == 0
+end
+
+@testset "non-ASCII characters return 0 without StringIndexError" begin
+    @test trinary_to_decimal("é") == 0
+    @test trinary_to_decimal("1é") == 0
+    @test trinary_to_decimal("10é") == 0
+    @test trinary_to_decimal("αβγ") == 0
+    @test trinary_to_decimal("²") == 0
+end
+
+@testset "SubString and generic AbstractString" begin
+    sub = SubString("xx102012yy", 3, 8)
+    @test trinary_to_decimal(sub) == 302
+    @test trinary_to_decimal(SubString("1234", 1, 2)) == 5
+    @test trinary_to_decimal(SubString("1234", 1, 3)) == 0
+    @test trinary_to_decimal(SubString("abc", 1, 0)) == 0
+end
+
+@testset "concrete Int return type and overflow" begin
+    @test trinary_to_decimal("102012") isa Int
+    @test trinary_to_decimal("") isa Int
+    @test trinary_to_decimal("invalid") isa Int
+    @test trinary_to_decimal('2') === 2
+    @test trinary_to_decimal('3') === 0
+    @test trinary_to_decimal("2021110011022210012102010021220101220221") == typemax(Int)
+    @test_throws OverflowError trinary_to_decimal(
+        "2021110011022210012102010021220101220222",
+    )
 end

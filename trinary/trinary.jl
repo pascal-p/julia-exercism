@@ -2,21 +2,17 @@
   Avoid using power, use only multiplication (using horner's schema
   for polynoms)
 """
-function trinary_to_decimal(str)::Integer
-    isa(str, Char) && (str = string(str))
-    str = lstrip(str, [' ', '0'])
-    isempty(str) && return 0
-
-    v, d = 0, 3
-
-    for ch in str[1:(end-1)]
-        !('0' ≤ ch ≤ '2') && return v = 0
-        v = (v + parse(Int, ch)) * d
+function trinary_to_decimal(str::AbstractString)
+    acc = 0
+    for ch in str
+        if !('0' ≤ ch ≤ '2')
+            return 0
+        end
+        acc = Base.checked_add(Base.checked_mul(acc, 3), ch - '0')
     end
+    return acc
+end
 
-    ch = str[end]
-    !('0' ≤ ch ≤ '2') && return v = 0
-    v += parse(Int, ch)
-
-    return v
+function trinary_to_decimal(ch::Char)
+    return '0' ≤ ch ≤ '2' ? Int(ch - '0') : 0
 end
