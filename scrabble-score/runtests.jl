@@ -116,3 +116,24 @@ end
 
     @test score("zoo"; triple_letter = ['Z']) == 32
 end
+
+@testset "Edge cases and types" begin
+    @test score("") isa Int
+    @test score("a") isa Int
+    @test score("quirky"; double_letter = ['k']) isa Int
+
+    # SubString / AbstractString support
+    @test score(SubString("hello world", 1, 5)) == 8
+    @test score(@view "cabbage"[1:7]) == 14
+
+    # Digits, punctuation, and non-ASCII Unicode letters score 0 (not mis-scored or crashing)
+    @test score("café") == 8
+    @test score("İstanbul") == 9
+    @test score("ſa") == 1 # uppercase('ſ') == 'S', must still score 0
+    @test score("foo123!") == 6
+
+    # Invalid bonus configurations
+    @test_throws AssertionError score("abcde"; double_letter = ['a', 'b', 'c'])
+    @test_throws AssertionError score("abcde"; triple_letter = ['a', 'b', 'c'])
+    @test score("zoo"; double_letter = ['o', 'z']) == 23
+end

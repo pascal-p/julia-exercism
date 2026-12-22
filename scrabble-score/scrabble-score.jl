@@ -27,33 +27,36 @@ const Letter_Value = Dict{Char,Int}(
     'Z' => 10,
 )
 
-function score(word::String; double_letter = Char[], triple_letter = Char[])::Integer
-    length(word) == 0 && return 0
+function score(
+    word::AbstractString;
+    double_letter::AbstractVector{Char} = Char[],
+    triple_letter::AbstractVector{Char} = Char[],
+)
+    isempty(word) && return 0
 
-    match(r"\s+", word) ≠ nothing && throw(ArgumentError("Not a valid word!"))
+    any(isspace, word) && throw(ArgumentError("Not a valid word!"))
 
-    # Eliminate non English alpha char.
-    word =
-        filter(l -> match(r"[A-Za-z]", l) ≠ nothing, split(word, "")) |> ws -> join(ws, "")
+    # Eliminate non English ASCII alpha char (avoids Unicode case-folding like 'ſ' -> 'S').
+    word_ascii = filter(c -> ('A' ≤ c ≤ 'Z') || ('a' ≤ c ≤ 'z'), word)
 
-    length(word) == 0 && throw(ArgumentError("Not a valid word!"))
+    isempty(word_ascii) && throw(ArgumentError("Not a valid word!"))
 
     ## Add the following constraints (do not care if it is possible or not in game)
-    double_letter = check_and_normalize(double_letter, length(triple_letter))
-    triple_letter = check_and_normalize(triple_letter, length(double_letter))
+    double_norm = check_and_normalize(double_letter, length(triple_letter))
+    triple_norm = check_and_normalize(triple_letter, length(double_letter))
 
-    extra, vopt, fact = false, nothing, 1
-    for (opt, k) ∈ ((double_letter, 2), (triple_letter, 3))
-        length(opt) > 0 &&
-            check_validity(opt, word) &&
-            ((extra, vopt, fact) = (true, opt, k))
+    extra, vopt, fact = false, Char[], 1
+    for (opt, k) ∈ ((double_norm, 2), (triple_norm, 3))
+        if !isempty(opt) && check_validity(opt, word_ascii)
+            extra, vopt, fact = true, opt, k
+        end
     end
 
-    extra ? score_with_bonus(word, vopt, fact) :
-    [Letter_Value[Char(uppercase(l))] for l ∈ word] |> sum
+    extra ? score_with_bonus(word_ascii, vopt, fact) :
+    sum(Letter_Value[uppercase(l)] for l ∈ word_ascii)
 end
 
-function score_with_bonus(word::String, vopt::Vector{Char}, fact::Integer)::Integer
+function score_with_bonus(word::AbstractString, vopt::AbstractVector{Char}, fact::Integer)
     """
     if letter to double/triple appears several times in word, make sure it is
     doubled/tripled only once
@@ -61,43 +64,44 @@ function score_with_bonus(word::String, vopt::Vector{Char}, fact::Integer)::Inte
     tot_score, used_letters = 0, Dict{Char,Bool}()
 
     for l ∈ word
-        l = l |> uppercase
-        l_score = Letter_Value[Char(l)]
+        lu = uppercase(l)
+        l_score = Letter_Value[lu]
 
-        score = if l ∈ vopt && !get(used_letters, l, false)
-            used_letters[l] = true
+        letter_pts = if lu ∈ vopt && !get(used_letters, lu, false)
+            used_letters[lu] = true
             fact * l_score
         else
             l_score
         end
 
-        tot_score += score
+        tot_score += letter_pts
     end
 
     tot_score
 end
 
-function check_and_normalize(vopt::Vector{Char}, len::Integer)
+function check_and_normalize(vopt::AbstractVector{Char}, len::Integer)
     """
     double letters (no more than 2/per word) xor
     triple letters (no more than 2/per word) not both
     """
-    if 0 < length(vopt) ≤ 2
-        @assert len == 0
+    if !isempty(vopt)
+        @assert length(vopt) ≤ 2 "At most 2 bonus letters allowed"
+        @assert len == 0 "Cannot specify both double_letter and triple_letter"
         ## normalize double/triple => uppercase
-        vopt = uppercase.(vopt)
+        return uppercase.(vopt)
     end
 
-    vopt
+    Char[]
 end
 
-function check_validity(vopt::Vector{Char}, word::String)::Bool
+function check_validity(vopt::AbstractVector{Char}, word::AbstractString)
     """
     Check given letters from vopt are used in word
     """
-    word = word |> uppercase
+    word_upper = uppercase(word)
     for letter ∈ vopt
-        @assert occursin(letter |> uppercase, word) "Expecting letter $(letter) to be in word: $(word)"
+        @assert occursin(uppercase(letter), word_upper) "Expecting letter $(letter) to be in word: $(word)"
     end
 
     true
