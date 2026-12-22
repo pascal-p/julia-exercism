@@ -34,6 +34,21 @@ fled: 1
 
 This is a classic toy problem, but we were reminded of it by seeing it in the Go Tour.
 
+## Lessons learned
+
+- **Tokenizing with `eachmatch` instead of `split` + `strip`:** The original `split(sentence, r"\t|\n|\s|,|_")` pipeline missed punctuation separators like `;`, `/`, `-`, and `(`, left stray quotes on tokens like `('large')` and `'PASSWORD 123'!`, and accepted repeated apostrophes like `"it''s"`. Matching words directly with `const WORD_RE = r"[a-z0-9]+(?:'[a-z0-9]+)*"i` handles all separators, quoted words, numbers, and contractions in one pass.
+- **Concrete container types:** Replaced `Dict{AbstractString,Int}` (abstract key type) with concrete `Dict{String,Int}` across all inputs including `SubString` and empty strings.
+- **Docstring placement & dead code:** Moved the docstring *above* `function wordcount` with a 4-space indented signature (previously inside the body, where Julia ignores it) and removed the superseded `wordcount_v1` and `Punctuation` array.
+- **Idiomatic Julia style:** Used `∈` for iteration, `get(counts, w, 0) + 1`, generic `AbstractString` input signature, and an implicit final return.
+
+## Interactive Notebook
+
+Launch the Pluto notebook from inside `word-count/`:
+
+```bash
+julia --project=.. -e 'using Pluto; Pluto.run(notebook="./word-count_pluto.jl")'
+```
+
 ## Version compatibility
 This exercise has been tested on Julia versions >=1.0.
 
