@@ -77,3 +77,34 @@ end
     @test wordcount("hey,my_spacebar_is_broken") ==
           Dict("hey" => 1, "my" => 1, "spacebar" => 1, "is" => 1, "broken" => 1)
 end
+
+@testset "edge cases and types" begin
+    @test wordcount("") == Dict{String,Int}()
+    @test wordcount("") isa Dict{String,Int}
+    @test wordcount(" .\n,\t!^&*()~@#\$%{}[]:;'/<>") isa Dict{String,Int}
+    @test wordcount("''") == Dict{String,Int}()
+    @test wordcount("' ' '''") == Dict{String,Int}()
+    @test wordcount("'leading trailing'") == Dict("leading" => 1, "trailing" => 1)
+    @test wordcount("('large') and \"'first: don't laugh'\"") ==
+          Dict("large" => 1, "and" => 1, "first" => 1, "don't" => 1, "laugh" => 1)
+    @test wordcount("one;two/three") == Dict("one" => 1, "two" => 1, "three" => 1)
+    @test wordcount("well-known") == Dict("well" => 1, "known" => 1)
+    @test wordcount("it''s") == Dict("it" => 1, "s" => 1)
+    @test wordcount(SubString("  Hello, World!  ", 3, 15)) ==
+          Dict("hello" => 1, "world" => 1)
+    @test wordcount(SubString("foo foo", 1, 7)) isa Dict{String,Int}
+    @test wordcount(
+        "\"That's the password: 'PASSWORD 123'!\", cried the Special Agent.\nSo I fled.",
+    ) == Dict(
+        "that's" => 1,
+        "the" => 2,
+        "password" => 2,
+        "123" => 1,
+        "cried" => 1,
+        "special" => 1,
+        "agent" => 1,
+        "so" => 1,
+        "i" => 1,
+        "fled" => 1,
+    )
+end
