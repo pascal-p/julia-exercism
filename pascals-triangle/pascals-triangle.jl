@@ -9,7 +9,6 @@ function triangle(n::T) where {T<:Integer}
     n < 0 && throw(DomainError(n, "must be ≥ 0"))
 
     PT = promote_type(T, Int)
-
     iszero(n) && return Vector{PT}[]
     _triangle(PT(n))
 end
