@@ -48,11 +48,7 @@ ARY = [
 ]
 
 @testset "armstrong numbers" begin
-    # @test  isarmstrong(5)
-    # @test  isarmstrong(9474)
-    # @test  isarmstrong(9926315)
-
-    for ix in randperm(length(ARY))
+    for ix ∈ randperm(length(ARY))
         @test isarmstrong(ARY[ix])
     end
 end
