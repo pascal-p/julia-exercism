@@ -19,15 +19,11 @@ function transform_v1(input::AbstractDict)::Dict{AbstractChar,Int}
     return ninput
 end
 
-function transform(input::AbstractDict)::Dict{AbstractChar,Int}
-
-    λ = function (hsh, (k, vs))
-        foldl((nhsh, v) -> (nhsh[lowercase(v)] = k; nhsh), vs, init = hsh)
-
-        ## or:
-        #for v in vs; hsh[lowercase(v)] = k; end
-        #hsh
+function transform(input::AbstractDict{K}) where {K}
+    V = isconcretetype(K) ? K : Int
+    output = Dict{Char,V}()
+    for (score, letters) ∈ input, letter ∈ letters
+        output[lowercase(letter)] = score
     end
-
-    return foldl(λ, input, init = Dict{AbstractChar,Int}())
+    output
 end
