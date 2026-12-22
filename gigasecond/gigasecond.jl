@@ -1,11 +1,13 @@
 using Dates
 
-const GIGA_SEC = 10^12 # expressed in ms
+const GIGASECOND = Second(1_000_000_000)
 
-function add_gigasecond(date::DateTime)
-    Millisecond(Dates.value(date) + GIGA_SEC) |> Dates.UTInstant{Millisecond} |> DateTime
-end
+"""
+    add_gigasecond(date::DateTime) -> DateTime
+    add_gigasecond(date::Date) -> DateTime
 
-function add_gigasecond(date::Date)
-    add_gigasecond(DateTime(date))
-end
+Return the `DateTime` exactly one gigasecond (`10^9` seconds) after `date`.
+A `Date` is treated as midnight (`00:00:00`) on that calendar day.
+"""
+add_gigasecond(date::DateTime) = date + GIGASECOND
+add_gigasecond(date::Date) = add_gigasecond(DateTime(date))
