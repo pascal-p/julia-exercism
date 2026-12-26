@@ -1,217 +1,111 @@
-"""
-Since this mathematical problem is fairly subject to interpretation / individual approach, the tests have been written specifically to expect one overarching solution.
+# Two Bucket problem
+#
+# Given two buckets of positive integer capacities and a target goal volume,
+# determine the minimum number of moves (fill, empty, transfer) to measure the
+# goal in a single bucket, starting by filling either bucket `:one` or `:two`,
+# without ever reaching the opposite starting state (starting bucket empty and
+# other bucket full).
 
-To help, the tests provide you with which bucket to fill first. That means, when starting with the larger bucket full, you are NOT allowed at any point to have the smaller bucket full and the larger bucket empty (aka, the opposite starting point); that would defeat the purpose of comparing both approaches!
+struct Bucket{T<:Integer}
+    content::Vector{T}
+    cap::Vector{T}
 
-Your program will take as input:
-   - the size of bucket one
-   - the size of bucket two
-   - the desired number of liters to reach
-   - which bucket to fill first, either bucket one or bucket two
-
-More assumptions
-   - assume we start with both buckets empty
-   - assume size of bucket is an integer
-   - assume the desired number of litre is an integer
-
-Valid moves:
-   - pouring from one bucket to another                  (transfer)
-   - emptying one bucket and doing nothing to the other  (emptying)
-   - filling one bucket and doing nothing to the other   (filling)
-
-Ref.
-  How not to Die Hard with Math (https://www.youtube.com/watch?v=0Oef3MHYEC0) - May 29, 2015
-
-"""
-
-struct Bucket
-  content::Vector{Int}
-  cap::Vector{Int}
-
-  function Bucket(cap::Int)
-    @assert cap > 0 "Expecting capacity to be greater than 0"
-
-    new([0], [cap])
-  end
+    function Bucket{T}(cap::T) where {T<:Integer}
+        cap > 0 || throw(ArgumentError("Expecting capacity to be greater than 0"))
+        new{T}([zero(T)], [cap])
+    end
 end
+
+Bucket(cap::T) where {T<:Integer} = Bucket{T}(cap)
 
 capacity(b::Bucket) = b.cap[1]
-
 content(b::Bucket) = b.content[1]
-
 is_full(b::Bucket) = b.content[1] == b.cap[1]
-
 is_empty(b::Bucket) = b.content[1] == 0
 
-Base.show(io::IO, b::Bucket) = print(io, "<content: $(b.content[1]), capacity: $(b.cap[1])>")
-
-function filling(b::Bucket)
-  if is_full(b)
-    println("Bucket already full!")
-  else
+function filling!(b::Bucket)
     b.content[1] = b.cap[1]
-  end
-  b
+    b
 end
 
-function emptying(b::Bucket)
-  if is_empty(b)
-    println("Bucket already empty!")
-  else
-    b.content[1] = 0
-  end
-  b
+function emptying!(b::Bucket{T}) where {T}
+    b.content[1] = zero(T)
+    b
 end
 
-function transfer(bsrc::Bucket, bdst::Bucket)::Tuple{Bucket, Bucket}
-  if is_full(bdst)
-    println("bucket $(bdst) is already full!")
-
-  elseif is_empty(bsrc)
-    println("bucket $(bsrc) source is empty!")
-
-  else
-    t_units = capacity(bdst) - content(bdst)
-    t_units =  t_units > content(bsrc) ? content(bsrc) : t_units
-
+function transfer!(bsrc::Bucket, bdst::Bucket)
+    t_units = min(capacity(bdst) - content(bdst), content(bsrc))
     bdst.content[1] += t_units
     bsrc.content[1] -= t_units
-  end
-
-  (bsrc, bdst)
+    (bsrc, bdst)
 end
 
+struct Problem{T<:Integer,M<:Integer}
+    b1::Bucket{T}
+    b2::Bucket{T}
+    goal::T
+    move::Vector{M}
 
-"""
-  2 bucket B (big) S (Small)
-  Starting with biggest bucket (B), transitions are:
-
-  Case 1. Starting from biggest bucket B
-  FB ≡ Fill B
-  TB ≡ Transfer B (-> S)
-  ES ≡ Empty Small
-
-  Transitions are typically:
-   1     2         3            4
-  FB -> TB -> is S full? yes:  ES -> back to 2
-              is S full?  no:     -> back to 1
-
-  Case 2. Starting from smallest bucket S
-  FS ≡ Fill $
-  TS ≡ Transfer S (-> B)
-  EB ≡ Empty Big
-
-  Transitions are typically:
-   1     2         3           4
-  FS -> TS -> is B full? yes: EB -> back to 2
-              is B full?  no:    -> back to 1
-
-  Therefore same transition in both cases
-
-  is the problem possible?
-  - 1 ≤ goal ≤ capacity(b1) + capacity(b2)
-  - gcd(B, S) != 1 only multiples of GCD reachable
-
-"""
-struct Problem
-  b1::Bucket
-  b2::Bucket
-  goal::Int
-  move::Vector{Int}
-
-  function Problem(b1::Bucket, b2::Bucket, goal::Int)
-    @assert 1 ≤ goal ≤ capacity(b1) + capacity(b2) "goal should satisfy: 1 $(goal) <= $(b1.cap + b2.cap)"
-    @assert capacity(b1) != capacity(b2) "the two buckets should have different capacity"
-
-    new(b1, b2, goal, [0])
-  end
+    function Problem(b1::Bucket{T}, b2::Bucket{T}, goal::T) where {T<:Integer}
+        1 ≤ goal ≤ max(capacity(b1), capacity(b2)) ||
+            throw(ArgumentError("goal must satisfy 1 ≤ goal ≤ max(b1, b2)"))
+        M = promote_type(Int, T)
+        new{T,M}(b1, b2, goal, [zero(M)])
+    end
 end
 
-function solve(pb::Problem, start::Symbol)
-  @assert start ∈ (:one, :two) "$(start) should be either :one or :two"
+function solve(pb::Problem{T,M}, start::Symbol) where {T,M}
+    start ∈ (:one, :two) || throw(ArgumentError("$(start) should be either :one or :two"))
 
-  b1, b2 = pb.b1, pb.b2
-  gcd_ = gcd(capacity(b1), capacity(b2))
-  gcd_ != 1 && pb.goal % gcd_ != 0 && throw(ArgumentError("goal $(pb.goal) cannot be achieved"))
+    b1, b2 = pb.b1, pb.b2
+    g = gcd(capacity(b1), capacity(b2))
+    pb.goal % g == 0 || throw(ArgumentError("goal $(pb.goal) cannot be achieved"))
 
-  if pb.goal == capacity(b1) || pb.goal == capacity(b2)
-    return (1, start, 0)
+    src, dst = start === :one ? (b1, b2) : (b2, b1)
+    src_sym, dst_sym = start === :one ? (:one, :two) : (:two, :one)
 
-  elseif pb.goal ==  capacity(b1) + capacity(b2)
-    return (2, :both, pb.goal)
-  end
+    pb.goal == capacity(src) && return (one(M), src_sym, zero(T))
+    pb.goal == capacity(dst) && return (M(2), dst_sym, capacity(src))
 
-  start == :one && return strategy(pb, b2)
-  start == :two && return strategy(pb, b1)
+    strategy(pb, dst)
 end
 
-
-"""
-   1     2                            3
-  Fb -> Tb(o_b) -> is o_b full? yes: E(o_b) -> back to 2
-                                no: -> back to 1
-"""
 function strategy(pb::Problem, b::Bucket)
-  o_b = b == pb.b1 ? pb.b2 : pb.b1
+    o_b = b === pb.b1 ? pb.b2 : pb.b1
 
-  nextop = :filling
-  while !goal_reached(pb)
-    if nextop == :filling
-      filling(o_b)
-      pb.move[1] += 1
-      nextop = :transfer
+    filling!(o_b)
+    pb.move[1] += 1
+    while !goal_reached(pb)
+        if is_empty(o_b)
+            filling!(o_b)
+        elseif is_full(b)
+            emptying!(b)
+        else
+            transfer!(o_b, b)
+        end
+        pb.move[1] += 1
     end
 
-    if nextop == :transfer
-      transfer(o_b, b)
-      pb.move[1] += 1
-    end
-
-    goal_reached(pb) && break
-
-    if is_full(b)
-      emptying(b)
-      pb.move[1] += 1
-      nextop = :transfer
-    else
-      nextop = :filling
-    end
-  end
-
-  solution(pb)
+    solution(pb)
 end
 
-function goal_reached(pb::Problem)::Bool
-  b1, b2, goal = pb.b1, pb.b2, pb.goal
-  content(b1) == goal || content(b2) == goal || content(b1) + content(b2) == goal
+function goal_reached(pb::Problem)
+    content(pb.b1) == pb.goal || content(pb.b2) == pb.goal
 end
 
 function solution(pb::Problem)
-  b1, b2 = pb.b1, pb.b2
-  content(b1) == pb.goal ? (pb.move[1], :one, content(b2)) : (pb.move[1], :two, content(b1))
+    content(pb.b1) == pb.goal ? (pb.move[1], :one, content(pb.b2)) :
+    (pb.move[1], :two, content(pb.b1))
 end
 
+function measure(b1::Integer, b2::Integer, goal::Integer, start::Symbol)
+    (b1 isa Bool || b2 isa Bool || goal isa Bool) &&
+        throw(ArgumentError("bucket capacities and goal must not be Bool"))
+    start ∈ (:one, :two) || throw(ArgumentError("$(start) should be either :one or :two"))
+    (b1 > 0 && b2 > 0) || throw(ArgumentError("bucket capacities must be positive"))
+    1 ≤ goal ≤ max(b1, b2) || throw(ArgumentError("goal must be between 1 and max(b1, b2)"))
 
-function gcd(x::Int, y::Int)::Int
-  """
-  assume x > 0 and y > 0
-  """
-  x, y = x < y ? (y, x) : (x, y)
-  y == 0 && return x
-  r = x
-  while r > 1
-    r = x % y
-    x, y = y, r
-  end
-  r == 0 ? x : r
-end
-
-function measure(b1::Int, b2::Int, goal::Int, start::Symbol)
-  @assert start ∈ (:one, :two) "$(start) should be either :one or :two"
-  @assert b1 > 0 && b2 > 0 && b1 != b2
-
-  b1 = Bucket(b1)
-  b2 = Bucket(b2)
-  pb = Problem(b1, b2, goal)
-  solve(pb, start)
+    T = promote_type(typeof(b1), typeof(b2), typeof(goal))
+    pb = Problem(Bucket(T(b1)), Bucket(T(b2)), T(goal))
+    solve(pb, start)
 end
