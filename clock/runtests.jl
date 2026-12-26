@@ -303,4 +303,51 @@ end
     @test sprint(show, Clock(2, -60)) == "\"01:00\""
     @test sprint(show, Clock(-25, -160)) == "\"20:20\""
     @test sprint(show, Clock(-121, -5810)) == "\"22:10\""
+    @test sprint(show, Clock(8, 0, 5)) == "\"08:00:05\""
+    @test sprint(show, Clock(23, 59, 59)) == "\"23:59:59\""
+end
+
+@testset "Edge cases" begin
+    # Adding minutes must preserve seconds
+    @test Clock(10, 0, 30) + Dates.Minute(3) == Clock(10, 3, 30)
+    @test Dates.Minute(3) + Clock(10, 0, 30) == Clock(10, 3, 30)
+    @test Clock(10, 0, 30) + Dates.Minute(0) == Clock(10, 0, 30)
+
+    # Subtracting seconds across hour and day boundaries
+    @test Clock(0, 0, 0) - Dates.Second(1) == Clock(23, 59, 59)
+    @test Clock(2, 0, 0) - Dates.Second(3700) == Clock(0, 58, 20)
+    @test Clock(0, 0, 0) - Dates.Second(3601) == Clock(22, 59, 59)
+    @test Clock(2, 50, 0) - Dates.Second(5401) == Clock(1, 19, 59)
+
+    # Negative periods in + and -
+    @test Clock(10, 0, 30) + Dates.Minute(-3) == Clock(9, 57, 30)
+    @test Clock(10, 0, 30) - Dates.Minute(-3) == Clock(10, 3, 30)
+    @test Clock(0, 0, 10) + Dates.Second(-20) == Clock(23, 59, 50)
+    @test Clock(0, 0, 10) - Dates.Second(-55) == Clock(0, 1, 5)
+
+    # Hour and CompoundPeriod arithmetic
+    @test Clock(23, 30) + Dates.Hour(2) == Clock(1, 30)
+    @test Dates.Hour(2) + Clock(23, 30) == Clock(1, 30)
+    @test Clock(1, 30) - Dates.Hour(3) == Clock(22, 30)
+    @test Clock(10, 0, 0) + (Dates.Hour(1) + Dates.Minute(30) + Dates.Second(15)) ==
+          Clock(11, 30, 15)
+    @test Clock(10, 30, 15) - (Dates.Hour(1) + Dates.Minute(30) + Dates.Second(15)) ==
+          Clock(9, 0, 0)
+
+    # Period constructors
+    @test Clock(Dates.Hour(25), Dates.Minute(-70)) == Clock(23, 50)
+    @test Clock(Dates.Hour(25), Dates.Minute(-70), Dates.Second(-10)) == Clock(23, 49, 50)
+
+    # Overflow-safe extreme values and non-Int integers
+    @test Clock(typemax(Int), 60) == Clock(8, 0)
+    @test Clock(typemin(Int), -60) == Clock(15, 0)
+    @test Clock(0, 0) - Dates.Minute(10^18 + 1) == Clock(13, 19)
+    @test Clock(0, 0) + Dates.Minute(typemax(Int)) == Clock(18, 7)
+    @test Clock(0, 0) - Dates.Minute(typemin(Int)) == Clock(18, 8)
+    @test Clock(Int32(25), Int32(-160)) == Clock(22, 20)
+    @test Clock(BigInt(10)^30, BigInt(0)) == Clock(16, 0)
+
+    # Hash and set membership consistency
+    @test hash(Clock(24, 0)) == hash(Clock(0, 0))
+    @test Clock(1, 60) ∈ Set([Clock(2, 0)])
 end
