@@ -1,13 +1,22 @@
-using Random
-
 const MAX_NAMES = 26 * 26 * 1000
 
+"""
+    NamePool(capacity::Int = MAX_NAMES)
+
+Collision-free random ID pool backed by a sparse Fisher-Yates shuffle over
+`0:(capacity - 1)`. Every draw runs in O(1) time without retries and guarantees
+uniqueness until all `capacity` IDs are exhausted.
+"""
 mutable struct NamePool
     remaining::Int
     swaps::Dict{Int,Int}
-end
 
-NamePool(capacity::Int = MAX_NAMES) = NamePool(capacity, Dict{Int,Int}())
+    function NamePool(capacity::Int = MAX_NAMES)
+        0 ≤ capacity ≤ MAX_NAMES ||
+            throw(ArgumentError("capacity must be in 0:$MAX_NAMES, got $capacity"))
+        new(capacity, Dict{Int,Int}())
+    end
+end
 
 const NAME_POOL = NamePool()
 
@@ -24,7 +33,7 @@ function _format_name(id::Int)
         buf[4] = UInt8('0') + UInt8(d2)
         buf[5] = UInt8('0') + UInt8(d3)
     end
-    return String(buf)
+    String(buf)
 end
 
 function _draw_id!(pool::NamePool)
@@ -32,28 +41,44 @@ function _draw_id!(pool::NamePool)
     rem == 0 && error("All robot names have been exhausted")
     jx = rand(1:rem)
     id = get(pool.swaps, jx, jx - 1)
-    if jx != rem
-        pool.swaps[jx] = get(pool.swaps, rem, rem - 1)
-    end
+    jx ≠ rem && (pool.swaps[jx] = get(pool.swaps, rem, rem - 1))
     delete!(pool.swaps, rem)
     pool.remaining = rem - 1
-    return id
+    id
 end
 
 _next_name!(pool::NamePool = NAME_POOL) = _format_name(_draw_id!(pool))
 
+"""
+    Robot()
+
+Create a new robot with factory settings (initially unnamed until `name` is
+first queried).
+"""
 mutable struct Robot
     name::String
 
     Robot() = new("")
 end
 
+"""
+    reset!(instance::Robot)
+
+Wipe `instance`'s name back to factory settings and return `instance`.
+A fresh unique name is assigned lazily on the next call to `name(instance)`.
+"""
 function reset!(instance::Robot)
     instance.name = ""
-    return instance
+    instance
 end
 
+"""
+    name(instance::Robot)
+
+Return `instance`'s unique factory name in the format `^[A-Z]{2}[0-9]{3}\$`,
+lazily assigning one if `instance` is newly created or has been reset.
+"""
 function name(instance::Robot)
     isempty(instance.name) && (instance.name = _next_name!())
-    return instance.name
+    instance.name
 end
