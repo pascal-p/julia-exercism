@@ -1,68 +1,72 @@
-TT = UInt8
-Domino = Tuple{TT,TT}
-Dominoes = Vector{Domino}
+const TT = UInt8
+const Domino = Tuple{TT,TT}
+const Dominoes = Vector{Domino}
 
-
-function can_chain(dominoes::Dominoes)::Union{Nothing,Dominoes}
-    length(dominoes) == 0 && return Dominoes[]
-
-    if length(dominoes) == 1
-        return dominoes[1][1] == dominoes[1][2] ? dominoes : nothing
+function can_chain(dominoes::AbstractVector{<:Tuple{Integer,Integer}})
+    ET = eltype(dominoes)
+    if ET isa DataType && ET <: Tuple{Integer,Integer}
+        T1, T2 = ET.parameters
+        (T1 === Bool || T2 === Bool) &&
+            throw(ArgumentError("Boolean domino values are not allowed."))
+        T = promote_type(T1, T2)
+    else
+        any(d -> d[1] isa Bool || d[2] isa Bool, dominoes) &&
+            throw(ArgumentError("Boolean domino values are not allowed."))
+        T =
+            isempty(dominoes) ? Int :
+            mapreduce(d -> promote_type(typeof(d[1]), typeof(d[2])), promote_type, dominoes)
     end
 
     n = length(dominoes)
-    cp_dominoes = [dominoes...]
-    for domino ∈ dominoes
-        remove!(cp_dominoes::Dominoes, domino::Domino)
-        res, chain = find_chain(cp_dominoes, [domino], TT(n), TT(1))
-        res && return chain
+    n == 0 && return Tuple{T,T}[]
+
+    if n == 1
+        a, b = first(dominoes)
+        return a == b ? Tuple{T,T}[(T(a), T(b))] : nothing
     end
 
-    nothing
-end
-
-can_chain(dominoes::Vector{Any}) = length(dominoes) == 0 ? [] : nothing
-
-function find_chain(dominoes::Dominoes, chain::Dominoes, n::TT, p::TT)::Tuple{Bool,Dominoes}
-    if length(dominoes) == 0 && length(chain) == n
-        return chain[1][1] == chain[end][2] ? (true, chain) : (false, [])
-    elseif length(dominoes) == 0
-        return (false, [])
+    adj = Dict{T,Vector{Tuple{T,Int}}}()
+    for (edge_id, (raw_a, raw_b)) ∈ enumerate(dominoes)
+        a, b = T(raw_a), T(raw_b)
+        push!(get!(Vector{Tuple{T,Int}}, adj, a), (b, edge_id))
+        push!(get!(Vector{Tuple{T,Int}}, adj, b), (a, edge_id))
     end
 
-    curr = chain[end]
-    candidates = find_next(dominoes, curr)
-    if length(candidates) == 0
-        # no more candidate, are we at the end of a valid chain?
-        if chain[1][1] == dominoes[1][2] && chain[end][2] == dominoes[1][1]
-            push!(chain, dominoes[end])
-            return length(chain) == n ? (true, chain) : (false, [])
+    # An Eulerian circuit exists iff every vertex has even degree and all edges
+    # lie in a single connected component.
+    all(iseven ∘ length, values(adj)) || return nothing
+
+    used = falses(n)
+    stack = T[T(first(dominoes)[1])]
+    circuit = T[]
+    sizehint!(circuit, n + 1)
+
+    while !isempty(stack)
+        v = stack[end]
+        neighbors = adj[v]
+        while !isempty(neighbors) && used[neighbors[end][2]]
+            pop!(neighbors)
         end
-        return (false, [])
+        if !isempty(neighbors)
+            u, edge_id = pop!(neighbors)
+            used[edge_id] = true
+            push!(stack, u)
+        else
+            push!(circuit, pop!(stack))
+        end
     end
 
-    while length(candidates) > 0
-        cand = candidates[1]
-        remove!(dominoes, cand)
-        candidates = candidates[2:end]
-        res, fchain = find_chain(dominoes, [chain..., cand], n, p + TT(1))
-        res && return (res, fchain)
-        # backtrack
-        push!(dominoes, cand)
-    end
+    length(circuit) == n + 1 || return nothing
 
-    return (false, [])
+    return Tuple{T,T}[(circuit[ix], circuit[ix+1]) for ix ∈ 1:n]
 end
 
-function remove!(dominoes::Dominoes, domino::Domino)
-    ix = findfirst(d -> d == domino || (d[1] == domino[2] && d[2] == domino[1]), dominoes)
-    ix != nothing && deleteat!(dominoes, ix)
-end
-
-function find_next(dominoes::Dominoes, domino::Domino)::Union{Nothing,Dominoes}
-    s = Set{Domino}(d for d ∈ dominoes if domino[2] == d[1])
-    if length(s) == 0
-        s = Set{Domino}((d[2], d[1]) for d ∈ dominoes if domino[2] == d[2])
-    end
-    Dominoes([s...])
+function can_chain(dominoes::AbstractVector{Any})
+    isempty(dominoes) && return Tuple{Int,Int}[]
+    all(d -> d isa Tuple{Integer,Integer}, dominoes) ||
+        throw(ArgumentError("Expected a vector of integer 2-tuples."))
+    any(d -> d[1] isa Bool || d[2] isa Bool, dominoes) &&
+        throw(ArgumentError("Boolean domino values are not allowed."))
+    T = mapreduce(d -> promote_type(typeof(d[1]), typeof(d[2])), promote_type, dominoes)
+    can_chain(Tuple{T,T}[(T(d[1]), T(d[2])) for d ∈ dominoes])
 end
