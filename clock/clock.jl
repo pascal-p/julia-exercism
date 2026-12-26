@@ -3,30 +3,44 @@ using Printf, Dates
 import Base: +, -, show
 import Dates: Hour, Minute, Second
 
+const HOURS_PER_DAY = 24
+const MINS_PER_HOUR = 60
+const SECS_PER_MIN = 60
+const SECS_PER_HOUR = MINS_PER_HOUR * SECS_PER_MIN
+const MINS_PER_DAY = HOURS_PER_DAY * MINS_PER_HOUR
+const SECS_PER_DAY = HOURS_PER_DAY * SECS_PER_HOUR
+
+"""
+    Clock(h::Integer, m::Integer, s::Integer = 0)
+    Clock(h::Hour, m::Minute, s::Second = Second(0))
+
+Represent a 24-hour time of day without a date, normalized to
+`0 ≤ hour < 24`, `0 ≤ min < 60`, `0 ≤ sec < 60`.
+
+Supports `+` and `-` with `Dates.Hour`, `Dates.Minute`, `Dates.Second`,
+and `Dates.CompoundPeriod`, equality comparison, and `show` formatting as
+`"HH:MM"` (or `"HH:MM:SS"` when seconds are non-zero).
+"""
 struct Clock
     hour::Hour
     min::Minute
     sec::Second
 
-    function Clock(h::Integer, m::Integer, s::Integer = 0)
-        new(convert_hms(h, m, s)...)
-    end
+    Clock(h::Integer, m::Integer, s::Integer = 0) = new(convert_hms(h, m, s)...)
 end
 
 Clock(h::Hour, m::Minute, s::Second = Second(0)) = Clock(h.value, m.value, s.value)
 
-function Base.show(io::IO, clock::Clock)
+function show(io::IO, clock::Clock)
     if clock.sec.value == 0
-        print(io, @sprintf("\"%02d:%02d\"", clock.hour.value, clock.min.value))
+        @printf(io, "\"%02d:%02d\"", clock.hour.value, clock.min.value)
     else
-        print(
+        @printf(
             io,
-            @sprintf(
-                "\"%02d:%02d:%02d\"",
-                clock.hour.value,
-                clock.min.value,
-                clock.sec.value
-            ),
+            "\"%02d:%02d:%02d\"",
+            clock.hour.value,
+            clock.min.value,
+            clock.sec.value
         )
     end
 end
@@ -36,49 +50,39 @@ end
 ##
 
 +(clock::Clock, h::Hour) =
-    Clock(clock.hour.value + mod(h.value, 24), clock.min.value, clock.sec.value)
+    Clock(clock.hour.value + mod(h.value, HOURS_PER_DAY), clock.min.value, clock.sec.value)
 +(h::Hour, clock::Clock) = clock + h
 -(clock::Clock, h::Hour) =
-    Clock(clock.hour.value - mod(h.value, 24), clock.min.value, clock.sec.value)
+    Clock(clock.hour.value - mod(h.value, HOURS_PER_DAY), clock.min.value, clock.sec.value)
 
 +(clock::Clock, m::Minute) =
-    Clock(clock.hour.value, clock.min.value + mod(m.value, 1440), clock.sec.value)
+    Clock(clock.hour.value, clock.min.value + mod(m.value, MINS_PER_DAY), clock.sec.value)
 +(m::Minute, clock::Clock) = clock + m
 -(clock::Clock, m::Minute) =
-    Clock(clock.hour.value, clock.min.value - mod(m.value, 1440), clock.sec.value)
+    Clock(clock.hour.value, clock.min.value - mod(m.value, MINS_PER_DAY), clock.sec.value)
 
 +(clock::Clock, s::Second) =
-    Clock(clock.hour.value, clock.min.value, clock.sec.value + mod(s.value, 86400))
+    Clock(clock.hour.value, clock.min.value, clock.sec.value + mod(s.value, SECS_PER_DAY))
 +(s::Second, clock::Clock) = clock + s
 -(clock::Clock, s::Second) =
-    Clock(clock.hour.value, clock.min.value, clock.sec.value - mod(s.value, 86400))
+    Clock(clock.hour.value, clock.min.value, clock.sec.value - mod(s.value, SECS_PER_DAY))
 
-function +(clock::Clock, cp::Dates.CompoundPeriod)
-    c = clock
-    for p in cp.periods
-        c = c + p
-    end
-    return c
-end
-
++(clock::Clock, cp::Dates.CompoundPeriod) = foldl(+, cp.periods; init = clock)
 +(cp::Dates.CompoundPeriod, clock::Clock) = clock + cp
-
-function -(clock::Clock, cp::Dates.CompoundPeriod)
-    c = clock
-    for p in cp.periods
-        c = c - p
-    end
-    return c
-end
+-(clock::Clock, cp::Dates.CompoundPeriod) = foldl(-, cp.periods; init = clock)
 
 ##
 ## Internal Helpers
 ##
 
 function convert_hms(h::Integer, m::Integer, s::Integer = 0)
-    total_sec =
-        mod(Int(mod(h, 24)) * 3600 + Int(mod(m, 1440)) * 60 + Int(mod(s, 86400)), 86400)
-    hour, rem_sec = divrem(total_sec, 3600)
-    min, sec = divrem(rem_sec, 60)
-    return (Hour(hour), Minute(min), Second(sec))
+    total_sec = mod(
+        Int(mod(h, HOURS_PER_DAY)) * SECS_PER_HOUR +
+        Int(mod(m, MINS_PER_DAY)) * SECS_PER_MIN +
+        Int(mod(s, SECS_PER_DAY)),
+        SECS_PER_DAY,
+    )
+    hour, rem_sec = divrem(total_sec, SECS_PER_HOUR)
+    min, sec = divrem(rem_sec, SECS_PER_MIN)
+    (Hour(hour), Minute(min), Second(sec))
 end
