@@ -1,16 +1,15 @@
 const DICE_NB_FACES = 6
-const VALID_RANGE = (lower = 3, upper = 18) # (3 * 1, 3 * 6)
+const VALID_RANGE = 3:18 # (3 * 1) : (3 * 6)
 
 
 mutable struct DNDCharacter
-    strength::Integer
-    dexterity::Integer
-    constitution::Integer
-    intelligence::Integer
-    wisdom::Integer
-    charisma::Integer
-
-    hitpoints::Integer  ## Calculated
+    strength::Int
+    dexterity::Int
+    constitution::Int
+    intelligence::Int
+    wisdom::Int
+    charisma::Int
+    hitpoints::Int
 
     function DNDCharacter(
         s::Integer,
@@ -21,59 +20,40 @@ mutable struct DNDCharacter
         ch::Integer,
     )
         valid_fv(s, d, c, i, w, ch)
-
-        hitpoints::Integer = 10 + modifier(c)
-        new(s, d, c, i, w, ch, hitpoints)
-    end
-
-    function DNDCharacter(;
-        strength = 3,
-        dexterity = 3,
-        constitution = 3,
-        intelligence = 3,
-        wisdom = 3,
-        charisma = 3,
-    )
-
-        valid_fv(strength, dexterity, constitution, intelligence, wisdom, charisma)
-
-        hitpoints::Integer = 10 + modifier(constitution)
-
-        new(strength, dexterity, constitution, intelligence, wisdom, charisma, hitpoints)
+        hitpoints = 10 + modifier(Int(c))
+        new(Int(s), Int(d), Int(c), Int(i), Int(w), Int(ch), hitpoints)
     end
 end
 
-
-## outer-constructor
-function DNDCharacter()
-    n = length(fieldnames(DNDCharacter)) - 1 ## hipoints is calculated
-
-    ary::Vector{Integer} = fill(0, n)
-    for ix = 1:n
-        ary[ix] = ability()
-    end
-
-    DNDCharacter(ary...)
+function DNDCharacter(;
+    strength::Integer = ability(),
+    dexterity::Integer = ability(),
+    constitution::Integer = ability(),
+    intelligence::Integer = ability(),
+    wisdom::Integer = ability(),
+    charisma::Integer = ability(),
+)
+    DNDCharacter(strength, dexterity, constitution, intelligence, wisdom, charisma)
 end
 
 
 function valid_fv(fva::Vararg{Integer,6})
-    ## 6 fields required, the 7th (hitpoints) is calculated
     for fv in fva
         valid_fv(fv)
     end
 end
 
 function valid_fv(fv::Integer)
-    "Valid field value"
-    VALID_RANGE.lower ≤ fv ≤ VALID_RANGE.upper ||
-        throw(DomainError("field value must be in the $(VALID_RANGE), got $(fv)"))
+    fv ∈ VALID_RANGE || throw(DomainError(fv, "field value must be in $(VALID_RANGE)"))
 end
 
 
-function modifier(ability)
-    "Constitution modifier"
-    floor(Int, (ability - 10) / 2)
+function modifier(ability::Integer)
+    fld(ability, 2) - 5
+end
+
+function modifier(ability::Unsigned)
+    signed(ability ÷ 2) - 5
 end
 
 
