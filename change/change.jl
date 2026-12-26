@@ -1,107 +1,83 @@
-const T = Int
-const VT = AbstractVector{T}
-const VTV = Vector{Tuple{T, VT}}
+"""
+    find_fewest_coins(coins::AbstractVector{<:Integer}, target::Integer)
 
-function find_fewest_coins(coins::VT, target::T)::VT
-  """
-    Correctly determine the fewest number of coins to be given to a customer such
-    that the sum of the coins' value would equal the correct amount of change.
+Return a sorted `Vector` containing the fewest coins from `coins` whose values
+sum to `target`.
 
-    Using DP technique.
-    res_ary is an array of array: [number of coins, [array of change]]
-  """
-  target < zero(T) && throw(ArgumentError("Negative totals are not allowed."))
-  target == zero(T) && (return [])
-  res_ary = solve(coins, target, alloc_array)
+Uses bottom-up dynamic programming (`O(target * length(coins))` time,
+`O(target)` space) with parent-coin backtracking. Throws `ArgumentError` if
+`target < 0`, any coin is non-positive, any argument is a `Bool`, or `target`
+cannot be formed from `coins`.
+"""
+function find_fewest_coins(coins::AbstractVector{<:Integer}, target::Integer)
+    (
+        target isa Bool ||
+        eltype(coins) === Bool ||
+        (!isconcretetype(eltype(coins)) && any(c -> c isa Bool, coins))
+    ) && throw(ArgumentError("Boolean arguments are not allowed."))
+    target < 0 && throw(ArgumentError("Negative totals are not allowed."))
+    any(≤(0), coins) && throw(ArgumentError("Coin values must be strictly positive."))
 
-  (length(res_ary[target + 1][2][1:end-1]) == 0 ||
-   sum(res_ary[target + 1][2][1:end-1]) != target) &&
-   throw(ArgumentError("The total $(target) cannot be represented in the given currency."))
+    R =
+        isconcretetype(eltype(coins)) ? promote_type(eltype(coins), typeof(target)) :
+        typeof(target)
+    target == 0 && return R[]
 
-  res_ary[target + 1][2][1:end-1]
+    valid_coins = sort!(unique!([R(c) for c ∈ coins if c ≤ target]))
+    isempty(valid_coins) && throw(
+        ArgumentError("The total $(target) cannot be represented in the given currency."),
+    )
+
+    target_int = Int(target)
+    min_coins, last_coin = _solve_dp(valid_coins, target_int)
+    count = min_coins[target_int+1]
+    count == typemax(Int) && throw(
+        ArgumentError("The total $(target) cannot be represented in the given currency."),
+    )
+
+    _reconstruct_coins(last_coin, target_int, count)
 end
 
-function find_fewest_coins₂(coins::VT, target::T)::VT
-  """
-    Correctly determine the fewest number of coins to be given to a customer such
-    that the sum of the coins' value would equal the correct amount of change.
+function _solve_dp(coins::Vector{R}, target::Int) where {R<:Integer}
+    min_coins = fill(typemax(Int), target + 1)
+    last_coin = zeros(R, target + 1)
+    min_coins[1] = 0
 
-    Using DP technique.
-    res_ary is an array of array: [number of coins, [array of change]]
-  """
-  target < 0 && throw(ArgumentError("Negative totals are not allowed."))
-  target == 0 && (return [])
-  res_ary = solve(coins, target, alloc_array₂)
+    # Iterating sorted coins ascending with strict `<` guarantees `last_coin[ix]`
+    # is the smallest coin in an optimal solution for amount `ix - 1`, so
+    # backtracking yields coins in non-decreasing order without re-sorting.
+    for amt ∈ 1:target
+        best = typemax(Int)
+        chosen = zero(R)
+        for c ∈ coins
+            ci = Int(c)
+            ci > amt && break
+            prev = min_coins[amt-ci+1]
+            if prev ≠ typemax(Int) && prev + 1 < best
+                best = prev + 1
+                chosen = c
+            end
+        end
+        if best ≠ typemax(Int)
+            min_coins[amt+1] = best
+            last_coin[amt+1] = chosen
+        end
+    end
 
-  (length(res_ary[target + 1][2]) == 0 ||
-   sum(res_ary[target + 1][2]) != target) &&
-   throw(ArgumentError("The total $(target) cannot be represented in the given currency."))
-
-  res_ary[target + 1][2]
+    (min_coins, last_coin)
 end
 
-@inline function solve(coins::VT, target::T, fn)::VTV
-  res_ary = fn(target)
-  for t ∈ 2:target + 1, c ∈ filter(c -> t - c > zero(T), coins)
-    (n, ch) = res_ary[t - c]
-    n != typemax(T) && (n + 1) < res_ary[t][1] && (res_ary[t] = (n+1, [c, ch...]))
-  end
-  res_ary
+function _reconstruct_coins(
+    last_coin::Vector{R},
+    target::Int,
+    count::Int,
+) where {R<:Integer}
+    result = Vector{R}(undef, count)
+    rem = target
+    for ix ∈ 1:count
+        c = last_coin[rem+1]
+        result[ix] = c
+        rem -= Int(c)
+    end
+    result
 end
-
-function alloc_array(target::Int)::Vector{Tuple{Int, Vector{Int}}}
-  ary = Vector{Tuple{Int64, Vector{Int64}}}(undef, target + 1)
-  ## fill!(ary, [typemax(Int), []], target + 1) # beware fill use ref, ref to typemax(Int)...
-  ## res_ary[1] = [0, [0]]                      # ... using fill, this populate the whole array with 0!
-  for t in 2:target + 1; ary[t] = (typemax(Int), [0]) end
-  ary[1] = (0, [0])
-  ary
-end
-
-function alloc_array₂(target::Int)::Vector{Tuple{Int, Vector{Int}}}
-  ary = [ (typemax(Int), []) for _ in 1:target + 1 ]
-  ary[1] = (0, [])
-  ary
-end
-
-
-#
-# include("solver.jl")
-# a, b = 3, 5
-# S, M, L = (Bucket(:small, a, a), Bucket(:medium, b, b), Bucket(:large, a + b, 0))
-# solver(S,  M, L)
-
-# Any[
-#   Any[4, [(3, 5, 0), (0, 5, 3), (3, 2, 3), (0, 2, 6), (2, 0, 6), (0, 0, 8)]],
-#   Any[5, [(3, 5, 0), (0, 5, 3), (3, 2, 3), (0, 2, 6), (2, 0, 6), (3, 0, 5), (0, 3, 5), (0, 0, 8)]],
-
-#   Any[5, [(3, 5, 0), (0, 5, 3), (3, 2, 3), (0, 2, 6), (2, 0, 6), (3, 0, 5), (0, 3, 5), (3, 3, 2), (1, 5, 2)]],
-#   Any[4, [(3, 5, 0), (0, 5, 3), (3, 2, 3), (0, 2, 6), (2, 0, 6), (3, 0, 5), (0, 3, 5), (3, 3, 2), (1, 5, 2)]],
-
-#   Any[4, [(3, 5, 0), (0, 5, 3), (3, 2, 3), (0, 2, 6), (2, 0, 6), (3, 0, 5), (0, 3, 5), (0, 0, 8)]],
-#   Any[3, [(3, 5, 0), (0, 5, 3), (3, 2, 3), (0, 2, 6), (2, 0, 6), (3, 0, 5), (0, 3, 5), (0, 0, 8)]],
-#   Any[3, [(3, 5, 0), (0, 5, 3), (3, 2, 3), (0, 2, 6), (2, 0, 6), (0, 0, 8)]],
-#   Any[2, [(3, 5, 0), (0, 5, 3), (3, 2, 3), (0, 2, 6), (2, 0, 6), (0, 0, 8)]],
-#   Any[1, [(3, 5, 0), (0, 5, 3), (3, 2, 3), (0, 2, 6), (2, 0, 6), (0, 0, 8)]],
-#   Any[0, [(3, 5, 0), (0, 5, 3), (3, 2, 3), (0, 2, 6), (2, 0, 6), (0, 0, 8)]]
-# ]
-
-
-# Any[
-#     Any[4, [(3, 5, 0), (0, 5, 3), (3, 2, 3), (0, 2, 6), (2, 0, 6), (0, 0, 8)]],
-#     Any[3, [(3, 5, 0), (0, 5, 3), (3, 2, 3), (0, 2, 6), (2, 0, 6), (0, 0, 8)]],
-#     Any[2, [(3, 5, 0), (3, 0, 5), (0, 3, 5), (0, 0, 8)]],
-#     Any[1, [(3, 5, 0), (3, 0, 5), (0, 3, 5), (0, 0, 8)]],
-#     Any[2, [(3, 5, 0), (0, 5, 3), (3, 2, 3), (0, 2, 6)]],
-#     Any[0, [(3, 5, 0), (3, 0, 5)]],
-#     Any[1, [(3, 5, 0), (0, 5, 3), (3, 2, 3), (0, 2, 6)]],
-#     Any[0, [(3, 5, 0), (3, 0, 5)]],
-#     Any[0, [(3, 5, 0), (0, 5, 3), (3, 2, 3), (0, 2, 6)]],
-#     Any[0, [(3, 5, 0), (3, 0, 5), (0, 3, 5), (0, 0, 8)]],
-#     Any[2, [(3, 5, 0), (0, 5, 3), (3, 2, 3), (0, 2, 6), (2, 0, 6), (0, 0, 8)]],
-#     Any[0, [(3, 5, 0), (3, 0, 5)]],
-#     Any[1, [(3, 5, 0), (0, 5, 3), (3, 2, 3), (0, 2, 6), (2, 0, 6), (0, 0, 8)]],
-#     Any[0, [(3, 5, 0), (3, 0, 5)]],
-#     Any[0, [(3, 5, 0), (0, 5, 3), (3, 2, 3), (0, 2, 6), (2, 0, 6), (0, 0, 8)]],
-#     Any[0, [(3, 5, 0), (3, 0, 5)]]
-# ]

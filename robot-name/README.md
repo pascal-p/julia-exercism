@@ -48,6 +48,21 @@ In your design, be thoughtful about how the run time of name generation changes 
 
 A debugging session with Paul Blackwell at gSchool.
 
+## Lessons learned
+
+- **Sparse Fisher-Yates pool over bounded retry loops:** Replacing the `RETRIES = 7` collision-retry loop against a non-`const` global `History` set with a `const NAME_POOL = NamePool()` backed by a sparse Fisher-Yates shuffle over `0:675_999` guarantees O(1) collision-free uniform draws all the way to full exhaustion of all 676,000 names — even if the RNG is repeatedly reseeded identically.
+- **Avoid per-call RNG allocation and `abs(typemin(Int))`:** Constructing `MersenneTwister(seed)` on every call allocated ~38 KiB per name (~3.89 GiB for 100,000 names), and `abs(rand(Int))` could produce negative `typemin(Int)`. Drawing directly from the task-local RNG and encoding IDs into a 5-byte `Vector{UInt8}` transferred via `String(buf)` cut the 50,000-robot test suite from **3.26 s / 3.89 GiB → 1.1 s / 302 MiB** (mostly test-harness overhead).
+- **Lazy factory-floor naming:** Initializing `Robot()` with `""` and having `reset!(r)` clear `r.name = ""` (and return `r`) matches the spec ("comes off the factory floor with no name"; "reset wipes its name") without wasting pool IDs on unused or consecutively reset robots.
+- **Idiomatic Julia style:** Used `const` globals, `divrem` integer base conversion, short-circuit guards, Unicode `≠`/`≤`/`∈`, implicit final returns, and docstrings above type and function definitions.
+
+## Interactive Notebook
+
+Launch the Pluto notebook from inside `robot-name/`:
+
+```bash
+julia --project=.. -e 'using Pluto; Pluto.run(notebook="./robot-name_pluto.jl")'
+```
+
 ## Version compatibility
 This exercise has been tested on Julia versions >=1.0.
 

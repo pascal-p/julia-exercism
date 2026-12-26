@@ -36,6 +36,21 @@ programming languages are designed to roll dice. One such language is [Troll].
 
 Simon Shine, Erik Schierboom [https://github.com/exercism/problem-specifications/issues/616#issuecomment-437358945](https://github.com/exercism/problem-specifications/issues/616#issuecomment-437358945)
 
+## Lessons learned
+
+- **Concrete struct fields & unified random defaults:** Replaced abstract `::Integer` fields in `DNDCharacter` (and the abstract `Vector{Integer}` in the separate 0-arg outer constructor) with concrete `Int` fields. Changing keyword defaults from hardcoded `3` to `ability()` means partial constructors like `DNDCharacter(intelligence = 17, constitution = 10)` actually roll random unspecified abilities and eliminates the redundant 0-arg constructor.
+- **Exact, overflow-free `modifier`:** Replaced float division `floor(Int, (ability - 10) / 2)` (which loses precision on large integers like `10^18 + 1` and fails on `BigInt`) with `fld(score, 2) - 5` for signed integers and `signed(score ÷ 2) - 5` for `Unsigned` subtypes (avoiding unsigned underflow on scores `< 10` while remaining exact up to `typemax(UInt128)`).
+- **Zero-allocation `ability()`:** Replaced `sort(rand(1:6, 4), rev = true)[1:end-1] |> sum` (3 heap allocations + sort) with a 4-roll loop subtracting the minimum roll (`total - lowest`), allocating 0 bytes.
+- **Proper `DomainError` & docstrings:** Used two-argument `DomainError(score, msg)` so `err.val` preserves the invalid score, replaced tuple bounds with `VALID_RANGE = 3:18` and `∈`, and moved Python-style in-body strings into proper Julia `"""..."""` docstrings above each definition.
+
+## Interactive Notebook
+
+Launch the Pluto notebook from inside `dnd-character/`:
+
+```bash
+julia --project=.. -e 'using Pluto; Pluto.run(notebook="./dnd-character_pluto.jl")'
+```
+
 ## Version compatibility
 This exercise has been tested on Julia versions >=1.0.
 

@@ -1,138 +1,130 @@
-"""
-  Write a robot simulator.
-
-A robot factory's test facility needs a program to verify robot movements.
-
-The robots have three possible movements:
-
-    turn right
-    turn left
-    advance
-
-Robots are placed on a hypothetical infinite grid, facing a particular direction (north, east, south, or west) at a set of {x,y} coordinates, e.g., {3,8}, with coordinates increasing to the north and east.
-
-The robot then receives a number of instructions, at which point the testing facility verifies the robot's new position, and in which direction it is pointing.
-
-    The letter-string "RAALAL" means:
-        Turn right
-        Advance twice
-        Turn left
-        Advance once
-        Turn left yet again
-    Say a robot starts at {7, 3} facing north. Then running this stream of instructions should leave it at {9, 4} facing west.
-"""
-const NORTH = 1
-const EAST = 2
-const SOUTH = 3
-const WEST = 4
-const DIRS = (NORTH, EAST, SOUTH, WEST)
-
-import Base: == #, show
+import Base: ==, hash, iszero, position
 
 """
-  Point (mutable) data structure
+    Heading
+
+Cardinal compass heading (`NORTH`, `EAST`, `SOUTH`, `WEST`) ordered clockwise
+as `0..3` so 90° turns reduce to bitwise modulo-4 arithmetic.
 """
-mutable struct Point{T <: Integer}
-  x::T
-  y::T
+@enum Heading::UInt8 NORTH = 0 EAST = 1 SOUTH = 2 WEST = 3
+
+"""
+    Point{T<:Integer}(x, y)
+
+Immutable 2D integer grid coordinate `(x, y)` with value equality and hashing.
+"""
+struct Point{T<:Integer}
+    x::T
+    y::T
+
+    function Point{T}(x, y) where {T<:Integer}
+        (T === Bool || x isa Bool || y isa Bool) &&
+            throw(ArgumentError("Point coordinates cannot be Bool"))
+        new{T}(x, y)
+    end
 end
 
-"""
-  Robot (mutable) data structure
-"""
-mutable struct Robot
-  pos::Point
-  dir::Int
-
-  function Robot(pos::Tuple{T, T}, dir::Int) where T <: Integer
-    @assert(dir ∈ DIRS,
-            "direction should be NORTH, EAST, SOUTH or WEST")
-    @assert length(pos) == 2
-
-    new(Point{T}(pos...), dir)
-  end
+function Point(x::Integer, y::Integer)
+    (x isa Bool || y isa Bool) && throw(ArgumentError("Point coordinates cannot be Bool"))
+    Point{promote_type(typeof(x), typeof(y))}(x, y)
 end
 
-## Public API
-# show(io::IO, p::Point) = print(io, (p.x, p.y))
-iszero(p::Point{T}) where T = p.x == zero(T) && p.y == zero(T)
+==(p::Point, q::Point) = p.x == q.x && p.y == q.y
+hash(p::Point, h::UInt) = hash(p.y, hash(p.x, hash(:Point, h)))
+iszero(p::Point) = iszero(p.x) && iszero(p.y)
 
+"""
+    Robot(pos, dir::Heading)
+
+Mutable robot on an infinite 2D integer grid at position `pos` (either a
+`Point` or a 2-tuple `(x, y)`) facing compass heading `dir`.
+"""
+mutable struct Robot{T<:Integer}
+    pos::Point{T}
+    dir::Heading
+end
+
+Robot(pos::Tuple{Integer,Integer}, dir::Heading) = Robot(Point(pos...), dir)
+
+"""
+    heading(r::Robot)
+
+Return the current compass `Heading` of robot `r`.
+"""
 heading(r::Robot) = r.dir
+
+"""
+    position(r::Robot)
+
+Return the current `Point` position of robot `r`.
+"""
 position(r::Robot) = r.pos
 
-==(p::Point{T}, op::Point) where {T <: Integer} =
-  typeof(p) <: typeof(op) && p.x == op.x && p.y == op.y
+"""
+    turn_right!(r::Robot)
 
-turn_right!(r::Robot) = _turn!(r, 1)
-turn_left!(r::Robot) = _turn!(r, -1)
+Rotate robot `r` 90° clockwise in place and return `r`.
+"""
+function turn_right!(r::Robot)
+    r.dir = Heading((UInt8(r.dir) + 0x01) & 0x03)
+    r
+end
 
 """
-  move!
+    turn_left!(r::Robot)
 
-Execute succession of instructions given by `instructions` a String
+Rotate robot `r` 90° counter-clockwise in place and return `r`.
+"""
+function turn_left!(r::Robot)
+    r.dir = Heading((UInt8(r.dir) - 0x01) & 0x03)
+    r
+end
 
 """
-function move!(r::Robot, instructions::String)
-  for instruction ∈ instructions |> uppercase
-    if instruction == 'A'
-      advance!(r)
+    advance!(r::Robot)
 
-    elseif instruction == 'L'
-      turn_left!(r)
-
-    elseif instruction == 'R'
-      turn_right!(r)
-
+Move robot `r` one unit forward in its current `Heading` and return `r`.
+"""
+function advance!(r::Robot{T}) where {T<:Integer}
+    p = r.pos
+    δ = one(T)
+    r.pos = if r.dir == NORTH
+        Point(p.x, p.y + δ)
+    elseif r.dir == EAST
+        Point(p.x + δ, p.y)
+    elseif r.dir == SOUTH
+        Point(p.x, p.y - δ)
     else
-      throw(ArgumentError("Instruction is either A, L xor R, got: $(instruction)"))
+        Point(p.x - δ, p.y)
     end
-  end
-  r
+    r
 end
 
-advance!(r::Robot) = _advance(r)
+"""
+    move!(r::Robot, instructions::AbstractString)
 
-## Internal helpers
+Execute a sequence of `'A'` (advance), `'L'` (turn left), and `'R'` (turn right)
+instructions on robot `r` in place (case-insensitive) and return `r`.
 
-function _turn!(r::Robot, dir)::Robot
-  "-1 turn left, +1 turn right"
-  @assert dir ∈ (-1, 1)
+Validates all instructions before mutating `r`, throwing `ArgumentError` without
+partial mutation if any invalid character is present.
+"""
+function move!(r::Robot, instructions::AbstractString)
+    for ch ∈ instructions
+        uppercase(ch) ∈ ('A', 'L', 'R') || throw(
+            ArgumentError("Invalid instruction: $(repr(ch)) (expected 'A', 'L', or 'R')"),
+        )
+    end
 
-  d = (r.dir + dir) % length(DIRS)
-  d = d == 0 ? 4 : d
-  r.dir = d
-  r
-end
-
-function incr(p::Point, sym::Symbol)
-  if sym == :x
-    p.x += 1
-  elseif sym == :y
-    p.y += 1
-  else
-    throw(ArgumentError("either :x xor :y"))
-  end
-end
-
-function decr(p::Point, sym::Symbol)
-  if sym == :x
-    p.x -= 1
-  elseif sym == :y
-    p.y -= 1
-  else
-    throw(ArgumentError("either :x xor :y"))
-  end
-end
-
-function _advance(r)::Robot
-  if r.dir == NORTH
-    incr(r.pos, :y) # r.pos.y += 1
-  elseif r.dir == SOUTH
-    decr(r.pos, :y) # r.pos.y -= 1
-  elseif r.dir == EAST
-    incr(r.pos, :x) # r.pos.x += 1
-  else
-    decr(r.pos, :x) # r.pox.x -= 1
-  end
-  r
+    for ch ∈ instructions
+        u = uppercase(ch)
+        if u == 'A'
+            advance!(r)
+        elseif u == 'L'
+            turn_left!(r)
+        else
+            turn_right!(r)
+        end
+    end
+    r
 end

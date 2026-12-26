@@ -1,69 +1,85 @@
-const DICE_NB_FACES = 6
-const VALID_RANGE = (lower=3, upper=18) # (3 * 1, 3 * 6)
+const DICE_SIDES = 6
+const DICE_COUNT = 4
+const VALID_RANGE = 3:18
+const BASE_HITPOINTS = 10
 
+"""
+    DNDCharacter(strength, dexterity, constitution, intelligence, wisdom, charisma)
+    DNDCharacter(; strength = ability(), dexterity = ability(), constitution = ability(),
+                   intelligence = ability(), wisdom = ability(), charisma = ability())
 
+A D&D character with six ability scores in `3:18` and initial `hitpoints`
+equal to `10 + modifier(constitution)`.
+
+Omitted keyword arguments are rolled randomly via [`ability`](@ref).
+Throws `DomainError` if any ability score lies outside `3:18`.
+"""
 mutable struct DNDCharacter
-  strength::Integer
-  dexterity::Integer
-  constitution::Integer
-  intelligence::Integer
-  wisdom::Integer
-  charisma::Integer
+    strength::Int
+    dexterity::Int
+    constitution::Int
+    intelligence::Int
+    wisdom::Int
+    charisma::Int
+    hitpoints::Int
 
-  hitpoints::Integer  ## Calculated
-
-  function DNDCharacter(s::Integer, d::Integer, c::Integer, i::Integer, w::Integer, ch::Integer)
-    valid_fv(s, d, c, i, w, ch)
-
-    hitpoints::Integer = 10 + modifier(c)
-    new(s, d, c, i, w, ch, hitpoints)
-  end
-
-  function DNDCharacter(;strength=3, dexterity=3, constitution=3,
-                        intelligence=3, wisdom=3, charisma=3)
-
-    valid_fv(strength, dexterity, constitution, intelligence,
-             wisdom, charisma)
-
-    hitpoints::Integer = 10 + modifier(constitution)
-
-    new(strength, dexterity, constitution,
-        intelligence, wisdom, charisma, hitpoints)
-  end
+    function DNDCharacter(
+        strength::Integer,
+        dexterity::Integer,
+        constitution::Integer,
+        intelligence::Integer,
+        wisdom::Integer,
+        charisma::Integer,
+    )
+        s = validate_ability(strength)
+        d = validate_ability(dexterity)
+        c = validate_ability(constitution)
+        i = validate_ability(intelligence)
+        w = validate_ability(wisdom)
+        ch = validate_ability(charisma)
+        new(s, d, c, i, w, ch, BASE_HITPOINTS + modifier(c))
+    end
 end
 
+DNDCharacter(;
+    strength::Integer = ability(),
+    dexterity::Integer = ability(),
+    constitution::Integer = ability(),
+    intelligence::Integer = ability(),
+    wisdom::Integer = ability(),
+    charisma::Integer = ability(),
+) = DNDCharacter(strength, dexterity, constitution, intelligence, wisdom, charisma)
 
-## outer-constructor
-function DNDCharacter()
-  n = length(fieldnames(DNDCharacter)) - 1 ## hipoints is calculated
+"""
+    modifier(score::Integer)
 
-  ary::Vector{Integer} = fill(0, n)
-  for ix in 1:n
-    ary[ix] = ability()
-  end
+Return the D&D ability modifier `⌊(score - 10) / 2⌋` using exact integer arithmetic.
+"""
+modifier(score::Integer) = fld(score, 2) - 5
+modifier(score::Unsigned) = signed(score ÷ 2) - 5
 
-  DNDCharacter(ary...)
-end
+"""
+    ability() -> Int
 
-
-function valid_fv(fva::Vararg{Integer, 6})
-  ## 6 fields required, the 7th (hitpoints) is calculated
-  for fv in fva; valid_fv(fv); end
-end
-
-function valid_fv(fv::Integer)
-  "Valid field value"
-  VALID_RANGE.lower ≤ fv ≤ VALID_RANGE.upper ||
-    throw(DomainError("field value must be in the $(VALID_RANGE), got $(fv)"))
-end
-
-
-function modifier(ability)
-  "Constitution modifier"
-  floor(Int, (ability - 10) / 2)
-end
-
-
+Roll four 6-sided dice and return the sum of the three highest rolls (`3:18`).
+"""
 function ability()
-  sort(rand(1:DICE_NB_FACES, 4), rev=true)[1:end-1] |> sum
+    total = 0
+    lowest = DICE_SIDES
+    for _ ∈ 1:DICE_COUNT
+        roll = rand(1:DICE_SIDES)
+        total += roll
+        lowest = min(lowest, roll)
+    end
+    total - lowest
+end
+
+##
+## Internal Helpers
+##
+
+function validate_ability(score::Integer)
+    score ∈ VALID_RANGE ||
+        throw(DomainError(score, "ability score must be in $(VALID_RANGE)"))
+    Int(score)
 end

@@ -1,73 +1,91 @@
-TT = UInt8
-Domino = Tuple{TT, TT}
-Dominoes = Vector{Domino}
+const TT = UInt8
 
+"""
+    can_chain(dominoes::AbstractVector{Tuple{T1,T2}}) where {T1<:Integer,T2<:Integer}
+    can_chain(dominoes::AbstractVector)
 
-function can_chain(dominoes::Dominoes)::Union{Nothing, Dominoes}
-  length(dominoes) == 0 && return Dominoes[]
+Return a valid closed domino chain using every stone in `dominoes` exactly once
+(flipping stones as needed so adjacent halves match and the last half matches
+the first), or `nothing` if no valid chain exists.
 
-  if length(dominoes) == 1
-    return dominoes[1][1] == dominoes[1][2] ? dominoes : nothing
-  end
-
-  n = length(dominoes)
-  cp_dominoes = [dominoes...]
-  for domino ∈ dominoes
-    remove!(cp_dominoes::Dominoes, domino::Domino)
-    res, chain = find_chain(cp_dominoes, [domino], TT(n), TT(1))
-    res && return chain
-  end
-
-  nothing
-end
-
-can_chain(dominoes::Vector{Any}) = length(dominoes) == 0 ? [] : nothing
-
-function find_chain(dominoes::Dominoes, chain::Dominoes, n::TT, p::TT)::Tuple{Bool, Dominoes}
-  if length(dominoes) == 0 && length(chain) == n
-    return chain[1][1] == chain[end][2] ? (true, chain) : (false, [])
-  elseif length(dominoes) == 0
-    return (false, [])
-  end
-
-  curr = chain[end]
-  candidates = find_next(dominoes, curr)
-  if length(candidates) == 0
-    # no more candidate, are we at the end of a valid chain?
-    if chain[1][1] == dominoes[1][2] && chain[end][2] == dominoes[1][1]
-      push!(chain, dominoes[end])
-      return length(chain) == n ? (true, chain) : (false, [])
+Uses Hierholzer's `O(V + E)` Eulerian circuit algorithm on the undirected
+multigraph of domino halves. Throws `ArgumentError` if any value is a `Bool`
+or any element is not an integer 2-tuple. Never mutates or aliases `dominoes`.
+"""
+function can_chain(dominoes::AbstractVector{Tuple{T1,T2}}) where {T1<:Integer,T2<:Integer}
+    if isconcretetype(T1) && isconcretetype(T2)
+        (T1 === Bool || T2 === Bool) &&
+            throw(ArgumentError("Boolean domino values are not allowed."))
+        return _can_chain(dominoes, promote_type(T1, T2))
     end
-    return (false, [])
-  end
-
-  while length(candidates) > 0
-    cand = candidates[1]
-    remove!(dominoes, cand)
-    candidates = candidates[2:end]
-    res, fchain = find_chain(dominoes, [chain..., cand], n, p + TT(1))
-    res && return (res, fchain)
-    # backtrack
-    push!(dominoes, cand)
-  end
-
-  return (false, [])
+    _can_chain_untyped(dominoes)
 end
 
-function remove!(dominoes::Dominoes, domino::Domino)
-  ix = findfirst(d -> d == domino || (d[1] == domino[2] && d[2] == domino[1]),
-                 dominoes)
-  ix != nothing && deleteat!(dominoes, ix)
+can_chain(dominoes::AbstractVector) = _can_chain_untyped(dominoes)
+
+function _can_chain_untyped(dominoes::AbstractVector)
+    isempty(dominoes) && return Tuple{Int,Int}[]
+    all(d -> d isa Tuple{Integer,Integer}, dominoes) ||
+        throw(ArgumentError("Expected a vector of integer 2-tuples."))
+    any(d -> d[1] isa Bool || d[2] isa Bool, dominoes) &&
+        throw(ArgumentError("Boolean domino values are not allowed."))
+    T = mapreduce(d -> promote_type(typeof(d[1]), typeof(d[2])), promote_type, dominoes)
+    _can_chain(Tuple{T,T}[(T(d[1]), T(d[2])) for d ∈ dominoes], T)
 end
 
-function find_next(dominoes::Dominoes, domino::Domino)::Union{Nothing, Dominoes}
-  s = Set{Domino}(
-    d for d ∈ dominoes if domino[2] == d[1]
-  )
-  if length(s) == 0
-    s = Set{Domino}(
-      (d[2], d[1]) for d ∈ dominoes if domino[2] == d[2]
-    )
-  end
-  Dominoes([s...])
+function _can_chain(dominoes::AbstractVector, ::Type{T}) where {T<:Integer}
+    n = length(dominoes)
+    n == 0 && return Tuple{T,T}[]
+
+    if n == 1
+        a, b = first(dominoes)
+        return a == b ? Tuple{T,T}[(T(a), T(b))] : nothing
+    end
+
+    adj = _build_adjacency(dominoes, T)
+    # An Eulerian circuit exists ⟺ ∀v deg(v) is even and all edges lie in one component.
+    all(iseven ∘ length, values(adj)) || return nothing
+
+    circuit = _eulerian_circuit(adj, T(first(dominoes)[1]), n)
+    length(circuit) == n + 1 || return nothing
+
+    Tuple{T,T}[(circuit[ix], circuit[ix+1]) for ix ∈ 1:n]
+end
+
+function _build_adjacency(dominoes::AbstractVector, ::Type{T}) where {T<:Integer}
+    adj = Dict{T,Vector{Tuple{T,Int}}}()
+    for (edge_id, (raw_a, raw_b)) ∈ enumerate(dominoes)
+        a, b = T(raw_a), T(raw_b)
+        push!(get!(Vector{Tuple{T,Int}}, adj, a), (b, edge_id))
+        push!(get!(Vector{Tuple{T,Int}}, adj, b), (a, edge_id))
+    end
+    adj
+end
+
+function _eulerian_circuit(
+    adj::Dict{T,Vector{Tuple{T,Int}}},
+    start::T,
+    n::Int,
+) where {T<:Integer}
+    used = falses(n)
+    stack = T[start]
+    circuit = T[]
+    sizehint!(circuit, n + 1)
+
+    while !isempty(stack)
+        v = stack[end]
+        neighbors = adj[v]
+        while !isempty(neighbors) && used[neighbors[end][2]]
+            pop!(neighbors)
+        end
+        if !isempty(neighbors)
+            u, edge_id = pop!(neighbors)
+            used[edge_id] = true
+            push!(stack, u)
+        else
+            push!(circuit, pop!(stack))
+        end
+    end
+
+    circuit
 end
