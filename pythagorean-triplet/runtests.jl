@@ -52,25 +52,46 @@ end
 
     @test pythagorean_triplets(100_256) == [(13728, 42175, 44353), (18798, 38560, 42898)]
 
-    # slow!
-    # @test pythagorean_triplets(1_000_000_256) == [
-    #  (281_250_072, 304_347_904, 414_402_280)
-    # ]
-    #
-    # @time pythagorean_triplets(1_000_256)  #  0.011317 seconds (11 allocations: 1.016 KiB)
-    # @time ptriplets(1_000_256)             # 39.883468 seconds (3.93 M allocations: 283.344 GiB, 7.17% gc time)
+    @test pythagorean_triplets(1_000_000_256) == [(281_250_072, 304_347_904, 414_402_280)]
 end
 
+@testset "edge cases and integer types" begin
+    @test pythagorean_triplets(0) == Tuple{Int,Int,Int}[]
+    @test pythagorean_triplets(-12) == Tuple{Int,Int,Int}[]
+    @test pythagorean_triplets(11) == Tuple{Int,Int,Int}[]
+    @test pythagorean_triplets(13) == Tuple{Int,Int,Int}[]
+    @test pythagorean_triplets(1001) isa Vector{Tuple{Int,Int,Int}}
+    @test pythagorean_triplets(12) isa Vector{Tuple{Int,Int,Int}}
 
-@testset "" begin
-    @test ptriplets(840)[2] == 131   # number of triple ≤ 840
+    @test pythagorean_triplets(Int8(120)) == [
+        (Int8(20), Int8(48), Int8(52)),
+        (Int8(24), Int8(45), Int8(51)),
+        (Int8(30), Int8(40), Int8(50)),
+    ]
+    @test pythagorean_triplets(Int8(120)) isa Vector{Tuple{Int8,Int8,Int8}}
+    @test pythagorean_triplets(Int32(1000)) == [(Int32(200), Int32(375), Int32(425))]
+    @test pythagorean_triplets(Int32(1000)) isa Vector{Tuple{Int32,Int32,Int32}}
+    @test pythagorean_triplets(UInt(90)) ==
+          [(UInt(9), UInt(40), UInt(41)), (UInt(15), UInt(36), UInt(39))]
+    @test pythagorean_triplets(BigInt(1000)) == [(BigInt(200), BigInt(375), BigInt(425))]
+    @test pythagorean_triplets(true) == Tuple{Bool,Bool,Bool}[]
+end
 
-    @test ptriplets(1000)[2] == 158  # number of triple ≤ 1000
+@testset "Triplet helpers and ptriplets" begin
+    t = Triplet(3, 4, 5)
+    @test to_tuple(t) == (3, 4, 5)
+    @test string(t) == "(3, 4, 5)"
 
-    sort_fn(ary) = sort(ary, lt = (t₁, t₂) -> t₁.x ≤ t₂.x)
+    @test ptriplets(0) == (Triplet{Int}[], 0, 0)
+    @test ptriplets(-10) == (Triplet{Int}[], 0, 0)
+    @test ptriplets(4) == (Triplet{Int}[], 0, 0)
+    @test ptriplets(5)[1] == [Triplet(3, 4, 5)]
 
-    # need to cast result as array of tuple
-    @test map(t -> (t.x, t.y, t.z), sort_fn(ptriplets(1000)[1])) == [
+    @test ptriplets(840)[2] == 131   # number of primitive triples with c ≤ 840
+    @test ptriplets(1000)[2] == 158  # number of primitive triples with c ≤ 1000
+
+    # Strict lexicographic sort by (x, y, z)
+    @test sort!(to_tuple.(ptriplets(1000)[1])) == sort([
         (3, 4, 5),
         (5, 12, 13),
         (7, 24, 25),
@@ -229,11 +250,5 @@ end
         (615, 728, 953),
         (616, 663, 905),
         (696, 697, 985),
-    ]::Array{Tuple{Int64,Int64,Int64},1}
-
-    # ix = 0; for t in ptriplets(1000)[1] |> ary -> sort(ary, lt=(t₁::Triplet{Int}, t₂::Triplet{Int}) -> t₁.x ≤ t₂.x)
-    #   print(t, ", "); ix = (ix + 1) % 8
-    #   if ix == 0; println(); end
-    # end
-
+    ])
 end
