@@ -43,3 +43,32 @@ end
     @test !matching_brackets("[(sdfhgkasdhfkashkd (9sjdh) kahsdk9shdkajhd)]{{}]asasas")
     @test matching_brackets("[(sdfhgkasdhfkashkd (9sjdh) kahsdk9shdkajhd)][{{}}]asasas")
 end
+
+@testset "Edge cases" begin
+    # Deeply nested expressions (beyond fixed stack size 20)
+    @test matching_brackets("(" ^ 25 * ")" ^ 25)
+    @test matching_brackets("([{" ^ 500 * "}])" ^ 500)
+    @test !matching_brackets("(" ^ 25 * ")" ^ 24)
+    @test !matching_brackets("(" ^ 25 * ")" ^ 26)
+
+    # Single unmatched brackets
+    for ch ∈ ("(", "[", "{", ")", "]", "}")
+        @test !matching_brackets(ch)
+    end
+
+    # Swapped and extra closing brackets
+    @test !matching_brackets(")(")
+    @test !matching_brackets("][")
+    @test !matching_brackets("([])]")
+
+    # SubString / AbstractString inputs
+    @test matching_brackets(SubString("x([{}])y", 2, 7))
+    @test !matching_brackets(SubString("x([{}])y", 2, 6))
+    @test matching_brackets(SubString("abc", 2, 1))
+
+    # Unicode text mixed with ASCII brackets
+    @test matching_brackets("λ(α + [β × {γ}])")
+    @test matching_brackets("🔥{✨[🎉](✓)}")
+    @test !matching_brackets("λ(α + [β)]")
+    @test matching_brackets("⟨not ascii brackets⟩")
+end
