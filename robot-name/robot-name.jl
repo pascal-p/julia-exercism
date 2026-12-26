@@ -34,51 +34,51 @@ const RETRIES = 7  ## with the tests, setting up this to 5 => a failure (out of 
 History = Set{String}() # global history
 
 mutable struct Robot
-  name::String
+    name::String
 
-  Robot() = new(gen_rand_name(seed=rand(UInt)))
+    Robot() = new(gen_rand_name(seed = rand(UInt)))
 end
 
 function reset!(instance::Robot)
-  oldname = instance.name
-  instance.name = gen_rand_name(seed=abs(rand(Int)))
-  instance
+    oldname = instance.name
+    instance.name = gen_rand_name(seed = abs(rand(Int)))
+    instance
 end
 
 name(instance::Robot) = instance.name
 
-function gen_rand_name(;seed=42)
-  """
-  Here we just retry, when a collision is detected...
+function gen_rand_name(; seed = 42)
+    """
+    Here we just retry, when a collision is detected...
 
-  Problem there is no guarantee that the retry will be successful...
-  ... How many retry before failure?
-  ...
-  """
-  local name
-  retries = RETRIES
+    Problem there is no guarantee that the retry will be successful...
+    ... How many retry before failure?
+    ...
+    """
+    local name
+    retries = RETRIES
 
-  while true
-    prefix = randstring(MersenneTwister(seed), 'A':'Z', 2)
-    suffix = rand(0:10^N - 1) |> string
+    while true
+        prefix = randstring(MersenneTwister(seed), 'A':'Z', 2)
+        suffix = rand(0:(10^N-1)) |> string
 
-    if length(suffix) < N
-      for ix ∈ length(suffix)+1:N
-        suffix = string("0", suffix)
-      end
+        if length(suffix) < N
+            for ix ∈ (length(suffix)+1):N
+                suffix = string("0", suffix)
+            end
+        end
+
+        name = string(prefix, suffix)
+        # @assert(occursin(r"\A[A-Z]{2}[0-9]{3}\z", name),
+        #         "Expecting name 2Char 3 digits, got: $(name)")
+        name ∉ History && break
+        retries -= 1
+        retries == 0 && throw(ArgumentError("Exhausted all retries (set to $(RETRIES))"))
+        seed=rand(UInt)
     end
+    push!(History, name)
 
-    name = string(prefix, suffix)
-    # @assert(occursin(r"\A[A-Z]{2}[0-9]{3}\z", name),
-    #         "Expecting name 2Char 3 digits, got: $(name)")
-    name ∉ History && break
-    retries -= 1
-    retries == 0 && throw(ArgumentError("Exhausted all retries (set to $(RETRIES))"))
-    seed=rand(UInt)
-  end
-  push!(History, name)
-
-  name
+    name
 end
 
 ##
