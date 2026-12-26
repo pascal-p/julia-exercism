@@ -155,3 +155,45 @@ end
         "She's dead, of course!",
     ]
 end
+
+@testset "additional verse ranges" begin
+    @test recite(2, 4) == vcat(recite(2, 2), [""], recite(3, 3), [""], recite(4, 4))
+    @test recite(7, 8) == vcat(recite(7, 7), [""], recite(8, 8))
+    for v ∈ 1:8
+        res = recite(v, v)
+        @test res isa Vector{String}
+        @test res == strophe(v)
+    end
+end
+
+@testset "validation and boundary errors" begin
+    @test_throws ArgumentError recite(0, 1)
+    @test_throws ArgumentError recite(-1, 2)
+    @test_throws ArgumentError recite(1, 9)
+    @test_throws ArgumentError recite(9, 9)
+    @test_throws ArgumentError recite(0, 0)
+    @test_throws ArgumentError recite(1, 0)
+    @test_throws ArgumentError recite(5, 3)
+    @test_throws ArgumentError recite(8, 1)
+    @test_throws ArgumentError recite(typemin(Int), 1)
+    @test_throws ArgumentError recite(1, typemax(Int))
+    @test_throws ArgumentError strophe(0)
+    @test_throws ArgumentError strophe(9)
+    @test_throws ArgumentError strophe(-2)
+end
+
+@testset "generic integer types and Bool rejection" begin
+    expected_1_3 = recite(1, 3)
+    for T ∈ (Int8, UInt8, Int16, UInt16, Int32, UInt32, Int64, UInt64, Int128, BigInt)
+        @test recite(T(1), T(3)) == expected_1_3
+        @test strophe(T(8)) == recite(8, 8)
+    end
+    @test recite(Int8(1), UInt8(3)) == expected_1_3
+
+    @test_throws ArgumentError recite(true, true)
+    @test_throws ArgumentError recite(false, true)
+    @test_throws ArgumentError recite(1, true)
+    @test_throws ArgumentError recite(true, 3)
+    @test_throws ArgumentError strophe(true)
+    @test_throws ArgumentError strophe(false)
+end

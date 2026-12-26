@@ -23,34 +23,45 @@ const SPEC = Dict{Int,Union{String,Nothing}}(
 )
 
 
-function recite(startv::Int, endv::Int)::VS
-    @assert 1 ≤ startv ≤ endv
+function recite(startv::Integer, endv::Integer)
+    (startv isa Bool || endv isa Bool) &&
+        throw(ArgumentError("Verse numbers must not be Bool."))
+    1 ≤ startv ≤ endv ≤ length(ANIMALS) || throw(
+        ArgumentError(
+            "Invalid verse range ($startv, $endv); must satisfy 1 ≤ start ≤ end ≤ $(length(ANIMALS)).",
+        ),
+    )
 
     poem = String[]
-    for ix ∈ startv:endv
-        a_strophe = strophe(ix)
-        poem = [poem..., a_strophe..., ""]
+    for ix ∈ Int(startv):Int(endv)
+        ix > startv && push!(poem, "")
+        append!(poem, strophe(ix))
     end
 
-    return view(poem, 1:(length(poem)-1))
+    poem
 end
 
-function strophe(startv::Int)
-    ## begin strophe
-    a_strophe = VS([string(TEMPLATES[1], ANIMALS[startv], ".")])
+function strophe(startv::Integer)
+    startv isa Bool && throw(ArgumentError("Verse number must not be Bool."))
+    1 ≤ startv ≤ length(ANIMALS) ||
+        throw(ArgumentError("Invalid verse $startv; must be in 1:$(length(ANIMALS))."))
+    v = Int(startv)
 
-    if startv == 8
-        push!(a_strophe, SPEC[8])
+    ## begin strophe
+    a_strophe = VS([string(TEMPLATES[1], ANIMALS[v], ".")])
+
+    if v == 8
+        push!(a_strophe, SPEC[8]::String)
         return a_strophe
     end
 
-    if startv ≥ 2
-        push!(a_strophe, replace(SPEC[startv], "<s>" => ANIMALS[startv]))
+    if v ≥ 2
+        push!(a_strophe, replace(SPEC[v]::String, "<s>" => ANIMALS[v]))
     end
 
-    if startv ≥ 4
-        ### "She swallowed the ANIMALS[startv] to catch the ANIMALS[startv - 1].",
-        for ix ∈ startv:-1:4
+    if v ≥ 4
+        ### "She swallowed the ANIMALS[v] to catch the ANIMALS[v - 1].",
+        for ix ∈ v:-1:4
             push!(
                 a_strophe,
                 string(TEMPLATES[3], ANIMALS[ix], TEMPLATES[4], ANIMALS[ix-1], "."),
@@ -58,7 +69,7 @@ function strophe(startv::Int)
         end
     end
 
-    if startv ≥ 3
+    if v ≥ 3
         ## "She swallowed the " <bird> " to catch the " <spider> " that wriggled and jiggled
         ## and tickled inside her.",
         push!(
@@ -67,7 +78,7 @@ function strophe(startv::Int)
         )
     end
 
-    if startv ≥ 2
+    if v ≥ 2
         ## "She swallowed the spider to catch the fly."
         str = replace(replace(TEMPLATES[5], "<s1>" => ANIMALS[2]), "<s2>" => ANIMALS[1])
         push!(a_strophe, string(str, "."))
@@ -77,5 +88,5 @@ function strophe(startv::Int)
     ## "I don't know why she swallowed the fly. Perhaps she'll die."
     push!(a_strophe, TEMPLATES[-1])
 
-    return a_strophe
+    a_strophe
 end
