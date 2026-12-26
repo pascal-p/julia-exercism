@@ -102,5 +102,56 @@ end
     @testset "exception incorrect instructions" begin
         r = Robot((8, 4), SOUTH)
         @test_throws ArgumentError move!(r, "LAMB")
+        # Strong exception guarantee: failed move! must not partially mutate r
+        @test position(r) == Point(8, 4)
+        @test heading(r) == SOUTH
     end
+end
+
+@testset "edge cases and Base contracts" begin
+    # Immutability / no aliasing on position(r)
+    r = Robot((0, 0), NORTH)
+    p0 = position(r)
+    advance!(r)
+    @test p0 == Point(0, 0)
+    @test position(r) == Point(0, 1)
+
+    # Mutating functions return the exact same Robot instance
+    @test turn_right!(r) === r
+    @test turn_left!(r) === r
+    @test advance!(r) === r
+    @test move!(r, "") === r
+
+    # Point equality, hash, iszero, and mixed integer types
+    @test Point(Int32(1), Int32(2)) == Point(1, 2)
+    @test hash(Point(Int32(1), Int32(2))) == hash(Point(1, 2))
+    @test length(Set([Point(1, 2), Point(1, 2), Point(Int32(1), Int32(2))])) == 1
+    @test iszero(Point(0, 0))
+    @test !iszero(Point(0, 1))
+    @test Point(Int32(3), 4) === Point(3, 4)
+
+    # Robot with Point constructor, mixed tuple, and non-Int integer types
+    r32 = Robot((Int32(0), Int32(0)), EAST)
+    advance!(r32)
+    @test position(r32) === Point(Int32(1), Int32(0))
+    @test position(Robot(Point(5, -2), WEST)) == Point(5, -2)
+    @test position(Robot((Int32(1), 2), NORTH)) === Point(1, 2)
+
+    # Empty, lowercase, and SubString instructions
+    r_sub = Robot((7, 3), NORTH)
+    move!(r_sub, "")
+    @test position(r_sub) == Point(7, 3)
+    @test heading(r_sub) == NORTH
+    move!(r_sub, SubString("xxraalalxx", 3, 8))
+    @test position(r_sub) == Point(9, 4)
+    @test heading(r_sub) == WEST
+
+    # Bool <: Integer coordinates must be rejected cleanly
+    @test_throws ArgumentError Point(false, false)
+    @test_throws ArgumentError Point(true, 0)
+    @test_throws ArgumentError Point(0, false)
+    @test_throws ArgumentError Point{Bool}(false, false)
+    @test_throws ArgumentError Point{Int}(true, 0)
+    @test_throws ArgumentError Robot((false, false), NORTH)
+    @test_throws ArgumentError Robot((true, 0), NORTH)
 end

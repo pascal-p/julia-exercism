@@ -1,137 +1,83 @@
-"""
-  Write a robot simulator.
+import Base: ==, hash, iszero, position
 
-A robot factory's test facility needs a program to verify robot movements.
+@enum Heading::UInt8 NORTH = 0 EAST = 1 SOUTH = 2 WEST = 3
 
-The robots have three possible movements:
-
-    turn right
-    turn left
-    advance
-
-Robots are placed on a hypothetical infinite grid, facing a particular direction (north, east, south, or west) at a set of {x,y} coordinates, e.g., {3,8}, with coordinates increasing to the north and east.
-
-The robot then receives a number of instructions, at which point the testing facility verifies the robot's new position, and in which direction it is pointing.
-
-    The letter-string "RAALAL" means:
-        Turn right
-        Advance twice
-        Turn left
-        Advance once
-        Turn left yet again
-    Say a robot starts at {7, 3} facing north. Then running this stream of instructions should leave it at {9, 4} facing west.
-"""
-const NORTH = 1
-const EAST = 2
-const SOUTH = 3
-const WEST = 4
-const DIRS = (NORTH, EAST, SOUTH, WEST)
-
-import Base: == #, show
-
-"""
-  Point (mutable) data structure
-"""
-mutable struct Point{T<:Integer}
+struct Point{T<:Integer}
     x::T
     y::T
-end
 
-"""
-  Robot (mutable) data structure
-"""
-mutable struct Robot
-    pos::Point
-    dir::Int
-
-    function Robot(pos::Tuple{T,T}, dir::Int) where {T<:Integer}
-        @assert(dir ∈ DIRS, "direction should be NORTH, EAST, SOUTH or WEST")
-        @assert length(pos) == 2
-
-        new(Point{T}(pos...), dir)
+    function Point{T}(x, y) where {T<:Integer}
+        (T === Bool || x isa Bool || y isa Bool) &&
+            throw(ArgumentError("Point coordinates cannot be Bool"))
+        new{T}(x, y)
     end
 end
 
-## Public API
-# show(io::IO, p::Point) = print(io, (p.x, p.y))
-iszero(p::Point{T}) where {T} = p.x == zero(T) && p.y == zero(T)
+function Point(x::Integer, y::Integer)
+    (x isa Bool || y isa Bool) && throw(ArgumentError("Point coordinates cannot be Bool"))
+    Point{promote_type(typeof(x), typeof(y))}(x, y)
+end
+
+==(p::Point, q::Point) = p.x == q.x && p.y == q.y
+hash(p::Point, h::UInt) = hash(p.y, hash(p.x, hash(:Point, h)))
+iszero(p::Point) = iszero(p.x) && iszero(p.y)
+
+mutable struct Robot{T<:Integer}
+    pos::Point{T}
+    dir::Heading
+end
+
+Robot(pos::Tuple{Integer,Integer}, dir::Heading) = Robot(Point(pos...), dir)
 
 heading(r::Robot) = r.dir
 position(r::Robot) = r.pos
 
-==(p::Point{T}, op::Point) where {T<:Integer} =
-    typeof(p) <: typeof(op) && p.x == op.x && p.y == op.y
+function turn_right!(r::Robot)
+    r.dir = Heading((UInt8(r.dir) + 0x01) & 0x03)
+    return r
+end
 
-turn_right!(r::Robot) = _turn!(r, 1)
-turn_left!(r::Robot) = _turn!(r, -1)
+function turn_left!(r::Robot)
+    r.dir = Heading((UInt8(r.dir) - 0x01) & 0x03)
+    return r
+end
 
-"""
-  move!
+function advance!(r::Robot{T}) where {T<:Integer}
+    p = r.pos
+    δ = one(T)
+    if r.dir == NORTH
+        r.pos = Point(p.x, p.y + δ)
+    elseif r.dir == EAST
+        r.pos = Point(p.x + δ, p.y)
+    elseif r.dir == SOUTH
+        r.pos = Point(p.x, p.y - δ)
+    else
+        r.pos = Point(p.x - δ, p.y)
+    end
+    return r
+end
 
-Execute succession of instructions given by `instructions` a String
-
-"""
-function move!(r::Robot, instructions::String)
-    for instruction ∈ instructions |> uppercase
-        if instruction == 'A'
-            advance!(r)
-
-        elseif instruction == 'L'
-            turn_left!(r)
-
-        elseif instruction == 'R'
-            turn_right!(r)
-
-        else
-            throw(ArgumentError("Instruction is either A, L xor R, got: $(instruction)"))
+function move!(r::Robot, instructions::AbstractString)
+    for ch ∈ instructions
+        u = uppercase(ch)
+        if u != 'A' && u != 'L' && u != 'R'
+            throw(
+                ArgumentError(
+                    "Invalid instruction: $(repr(ch)) (expected 'A', 'L', or 'R')",
+                ),
+            )
         end
     end
-    r
-end
 
-advance!(r::Robot) = _advance(r)
-
-## Internal helpers
-
-function _turn!(r::Robot, dir)::Robot
-    "-1 turn left, +1 turn right"
-    @assert dir ∈ (-1, 1)
-
-    d = (r.dir + dir) % length(DIRS)
-    d = d == 0 ? 4 : d
-    r.dir = d
-    r
-end
-
-function incr(p::Point, sym::Symbol)
-    if sym == :x
-        p.x += 1
-    elseif sym == :y
-        p.y += 1
-    else
-        throw(ArgumentError("either :x xor :y"))
+    for ch ∈ instructions
+        u = uppercase(ch)
+        if u == 'A'
+            advance!(r)
+        elseif u == 'L'
+            turn_left!(r)
+        else
+            turn_right!(r)
+        end
     end
-end
-
-function decr(p::Point, sym::Symbol)
-    if sym == :x
-        p.x -= 1
-    elseif sym == :y
-        p.y -= 1
-    else
-        throw(ArgumentError("either :x xor :y"))
-    end
-end
-
-function _advance(r)::Robot
-    if r.dir == NORTH
-        incr(r.pos, :y) # r.pos.y += 1
-    elseif r.dir == SOUTH
-        decr(r.pos, :y) # r.pos.y -= 1
-    elseif r.dir == EAST
-        incr(r.pos, :x) # r.pos.x += 1
-    else
-        decr(r.pos, :x) # r.pox.x -= 1
-    end
-    r
+    return r
 end
