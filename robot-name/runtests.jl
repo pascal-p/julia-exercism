@@ -81,23 +81,52 @@ end
     end
 end
 
-#
-# Test Summary: | Pass  Total
-# one robot     | 2001   2001
-#   0.171353 seconds (443.05 k allocations: 58.777 MiB, 2.31% gc time, 83.24% compilation time)
+@testset "edge cases, laziness, and pool exhaustion" begin
+    # Name persists across repeated calls without reset!
+    r = Robot()
+    first_name = name(r)
+    @test isname(first_name)
+    @test name(r) == first_name
+    @test first_name ∉ history
+    push!(history, first_name)
 
-# Test Summary: | Pass  Total
-# two robots    |    5      5
-#   0.002884 seconds (399 allocations: 202.594 KiB, 88.73% compilation time)
+    # reset! mutates and returns the same instance, and wipes the name lazily
+    @test reset!(r) === r
+    rem_before = NAME_POOL.remaining
+    reset!(r)
+    reset!(r)
+    @test NAME_POOL.remaining == rem_before
+    second_name = name(r)
+    @test isname(second_name)
+    @test second_name ≠ first_name
+    @test second_name ∉ history
+    push!(history, second_name)
 
-# Test Summary: |   Pass   Total  # 100_000
-# many robots   | 400000  400000
-#   6.370578 seconds (10.20 M allocations: 10.280 GiB, 18.41% gc time)
+    # Unique names even when RNG is repeatedly reseeded identically
+    seeded_names = Set{String}()
+    for _ ∈ 1:50
+        Random.seed!(42)
+        rb = Robot()
+        n = name(rb)
+        @test isname(n)
+        @test n ∉ seeded_names
+        @test n ∉ history
+        push!(seeded_names, n)
+        push!(history, n)
+    end
 
-# Test Summary: |   Pass   Total  # 200_000
-# many robots   | 800000  800000
-#  16.421829 seconds (22.80 M allocations: 25.056 GiB, 25.06% gc time)
+    # Boundary formatting and full pool exhaustion without collisions
+    @test _format_name(0) == "AA000"
+    @test _format_name(MAX_NAMES - 1) == "ZZ999"
 
-# Test Summary: |   Pass   Total
-# many robots   | 200000  200000
-#   2.869089 seconds (4.91 M allocations: 4.782 GiB, 15.77% gc time)
+    small_pool = NamePool(500)
+    drawn = Set{String}()
+    for _ ∈ 1:500
+        n = _next_name!(small_pool)
+        @test isname(n)
+        push!(drawn, n)
+    end
+    @test length(drawn) == 500
+    @test isempty(small_pool.swaps)
+    @test_throws ErrorException _next_name!(small_pool)
+end
