@@ -1,7 +1,18 @@
 import Base: ==, hash, iszero, position
 
+"""
+    Heading
+
+Cardinal compass heading (`NORTH`, `EAST`, `SOUTH`, `WEST`) ordered clockwise
+as `0..3` so 90° turns reduce to bitwise modulo-4 arithmetic.
+"""
 @enum Heading::UInt8 NORTH = 0 EAST = 1 SOUTH = 2 WEST = 3
 
+"""
+    Point{T<:Integer}(x, y)
+
+Immutable 2D integer grid coordinate `(x, y)` with value equality and hashing.
+"""
 struct Point{T<:Integer}
     x::T
     y::T
@@ -22,6 +33,12 @@ end
 hash(p::Point, h::UInt) = hash(p.y, hash(p.x, hash(:Point, h)))
 iszero(p::Point) = iszero(p.x) && iszero(p.y)
 
+"""
+    Robot(pos, dir::Heading)
+
+Mutable robot on an infinite 2D integer grid at position `pos` (either a
+`Point` or a 2-tuple `(x, y)`) facing compass heading `dir`.
+"""
 mutable struct Robot{T<:Integer}
     pos::Point{T}
     dir::Heading
@@ -29,44 +46,74 @@ end
 
 Robot(pos::Tuple{Integer,Integer}, dir::Heading) = Robot(Point(pos...), dir)
 
+"""
+    heading(r::Robot)
+
+Return the current compass `Heading` of robot `r`.
+"""
 heading(r::Robot) = r.dir
+
+"""
+    position(r::Robot)
+
+Return the current `Point` position of robot `r`.
+"""
 position(r::Robot) = r.pos
 
+"""
+    turn_right!(r::Robot)
+
+Rotate robot `r` 90° clockwise in place and return `r`.
+"""
 function turn_right!(r::Robot)
     r.dir = Heading((UInt8(r.dir) + 0x01) & 0x03)
-    return r
+    r
 end
 
+"""
+    turn_left!(r::Robot)
+
+Rotate robot `r` 90° counter-clockwise in place and return `r`.
+"""
 function turn_left!(r::Robot)
     r.dir = Heading((UInt8(r.dir) - 0x01) & 0x03)
-    return r
+    r
 end
 
+"""
+    advance!(r::Robot)
+
+Move robot `r` one unit forward in its current `Heading` and return `r`.
+"""
 function advance!(r::Robot{T}) where {T<:Integer}
     p = r.pos
     δ = one(T)
-    if r.dir == NORTH
-        r.pos = Point(p.x, p.y + δ)
+    r.pos = if r.dir == NORTH
+        Point(p.x, p.y + δ)
     elseif r.dir == EAST
-        r.pos = Point(p.x + δ, p.y)
+        Point(p.x + δ, p.y)
     elseif r.dir == SOUTH
-        r.pos = Point(p.x, p.y - δ)
+        Point(p.x, p.y - δ)
     else
-        r.pos = Point(p.x - δ, p.y)
+        Point(p.x - δ, p.y)
     end
-    return r
+    r
 end
 
+"""
+    move!(r::Robot, instructions::AbstractString)
+
+Execute a sequence of `'A'` (advance), `'L'` (turn left), and `'R'` (turn right)
+instructions on robot `r` in place (case-insensitive) and return `r`.
+
+Validates all instructions before mutating `r`, throwing `ArgumentError` without
+partial mutation if any invalid character is present.
+"""
 function move!(r::Robot, instructions::AbstractString)
     for ch ∈ instructions
-        u = uppercase(ch)
-        if u != 'A' && u != 'L' && u != 'R'
-            throw(
-                ArgumentError(
-                    "Invalid instruction: $(repr(ch)) (expected 'A', 'L', or 'R')",
-                ),
-            )
-        end
+        uppercase(ch) ∈ ('A', 'L', 'R') || throw(
+            ArgumentError("Invalid instruction: $(repr(ch)) (expected 'A', 'L', or 'R')"),
+        )
     end
 
     for ch ∈ instructions
@@ -79,5 +126,5 @@ function move!(r::Robot, instructions::AbstractString)
             turn_right!(r)
         end
     end
-    return r
+    r
 end
