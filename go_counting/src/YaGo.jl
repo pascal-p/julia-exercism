@@ -1,9 +1,6 @@
 module YaGo
-## Yet Another Go ...
-export Point
-export GoBoard
-export TT
-
+export BLACK, WHITE, NONE, TT
+export Point, GoBoard
 export territory, territories
 
 include("./go_counting.jl")

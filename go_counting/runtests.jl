@@ -1,19 +1,6 @@
-push!(LOAD_PATH, "./src")
-
-using Test, Documenter
-using YaGo
-
-# DocMeta.setdocmeta!(YaGo, :DocTestSetup, :(using YaGo); recursive=true)
-# makedocs(modules=[YaGo])
-# doctest(YaGo)
+using Test
 
 include("./src/go_counting.jl")
-
-
-# @testset "YaGo" begin
-#   doctest(YaGo; manual = false)
-#   # other tests & testsets
-# end
 
 @testset "territory" begin
     board = GoBoard(["  B  ", " B B ", "B W B", " W W ", "  W  "])
