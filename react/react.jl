@@ -1,5 +1,19 @@
+import Base: setproperty!
+
+"""
+    Cell{T}
+
+Abstract supertype for reactive cells holding a value of type `T`.
+"""
 abstract type Cell{T} end
 
+"""
+    InputCell{T}(value)
+    InputCell(value)
+
+A reactive input cell whose `value` can be updated via `cell.value = new_val`,
+triggering topological propagation to all dependent `ComputeCell`s.
+"""
 mutable struct InputCell{T} <: Cell{T}
     value::T
     observers::Set{Cell{T}}
@@ -8,6 +22,13 @@ mutable struct InputCell{T} <: Cell{T}
 end
 InputCell(value::T) where {T} = InputCell{T}(value)
 
+"""
+    ComputeCell{T}(inputs, fn)
+    ComputeCell(inputs, fn)
+
+A reactive cell whose value is computed from `inputs` via `fn(values)` and kept
+in sync whenever any upstream `InputCell` changes.
+"""
 mutable struct ComputeCell{T} <: Cell{T}
     inputs::Vector{Cell{T}}
     fn::Function
@@ -32,7 +53,13 @@ ComputeCell(inputs::AbstractVector{<:Cell{T}}, fn::Function) where {T} =
 
 _calc(fn::Function, inputs::Vector{Cell{T}}) where {T} = fn(T[x.value for x ∈ inputs])
 
-## InputCell API
+"""
+    propagate(ic::InputCell)
+
+Recompute all `ComputeCell`s reachable from `ic` in topological order (preventing
+glitches in diamond dependency graphs), then invoke callbacks for every cell
+whose final stable value changed.
+"""
 function propagate(ic::InputCell{T}) where {T}
     isempty(ic.observers) && return nothing
 
@@ -47,19 +74,15 @@ function propagate(ic::InputCell{T}) where {T}
         cell ∈ reachable && continue
         push!(reachable, cell)
         for obs ∈ cell.observers
-            if obs isa ComputeCell{T} && obs ∉ reachable
-                push!(stack, obs)
-            end
+            obs isa ComputeCell{T} && obs ∉ reachable && push!(stack, obs)
         end
     end
 
-    # Compute in-degrees within the reachable subgraph for topological sort
+    # Compute in-degrees within the reachable subgraph (Kahn's algorithm)
     indeg = Dict{ComputeCell{T},Int}(cell => 0 for cell ∈ reachable)
     for cell ∈ reachable
         for obs ∈ cell.observers
-            if obs isa ComputeCell{T} && haskey(indeg, obs)
-                indeg[obs] += 1
-            end
+            obs isa ComputeCell{T} && haskey(indeg, obs) && (indeg[obs] += 1)
         end
     end
 
@@ -86,20 +109,28 @@ function propagate(ic::InputCell{T}) where {T}
     nothing
 end
 
-function Base.setproperty!(ic::InputCell{T}, symb::Symbol, val) where {T}
-    if symb === :value
-        new_val = convert(T, val)
-        ex_val = ic.value
-        setfield!(ic, :value, new_val)
-        ex_val ≠ new_val && propagate(ic)
-        new_val
-    else
-        throw(KeyError("attribute $(symb) not supported"))
-    end
+function setproperty!(ic::InputCell{T}, symb::Symbol, val) where {T}
+    symb === :value || throw(KeyError("attribute $(symb) not supported"))
+    new_val = convert(T, val)
+    old_val = ic.value
+    setfield!(ic, :value, new_val)
+    old_val ≠ new_val && propagate(ic)
+    new_val
 end
 
-## ComputeCell API
+"""
+    add_callback(cc::ComputeCell, cb::Function)
+
+Register callback `cb(new_value)` to be invoked whenever `cc.value` changes in a
+new stable state.
+"""
 add_callback(cc::ComputeCell, cb::Function) = push!(cc.callbacks, cb)
+
+"""
+    remove_callback(cc::ComputeCell, cb::Function)
+
+Unregister callback `cb` from `cc`. Removing an unregistered callback is a no-op.
+"""
 remove_callback(cc::ComputeCell, cb::Function) = delete!(cc.callbacks, cb)
 
 function invoke_callbacks(cc::ComputeCell)
