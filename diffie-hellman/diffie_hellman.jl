@@ -1,26 +1,38 @@
-push!(LOAD_PATH, "../primes/src")
+function _is_prime(p::Integer)
+    p ≤ 1 && return false
+    p ≤ 3 && return true
+    (iseven(p) || p % 3 == 0) && return false
+    limit = isqrt(p)
+    d = oftype(p, 5)
+    while d ≤ limit
+        (p % d == 0 || p % (d + 2) == 0) && return false
+        d += 6
+    end
+    true
+end
 
-using YA_PRIMES
-using Random
-
-function private_key(p::Integer)::Integer
+function private_key(p::T) where {T<:Integer}
     check_factor(p)
-    rand(3:(p-1))
+    rand(T(2):(p-one(T)))
 end
 
-function public_key(p::Integer, g::Integer, privkey::Integer)::Integer
+function public_key(p::Integer, g::Integer, privkey::Integer)
     check_key(privkey, p)
-    BigInt(g) ^ privkey % p  # avoid overflow at the cost of speed
+    powermod(g, privkey, p)
 end
 
-function calc_secret(p::Integer, pub::Integer, priv::Integer)::Integer
+function calc_secret(p::Integer, pub::Integer, priv::Integer)
     check_key(priv, p)
     check_key(pub, p)
-    BigInt(pub) ^ priv % p
+    powermod(pub, priv, p)
 end
 
-check_factor(p::Integer) =
-    (p < 2 || !isprime(p)) && throw(ArgumentError("p must be a prime > 2"))
+function check_factor(p::Integer)
+    (p ≤ 2 || !_is_prime(p)) && throw(ArgumentError("p must be a prime > 2"))
+    nothing
+end
 
-check_key(pkey::Integer, p::Integer) =
-    (p % 2 == 0 || pkey > p) && throw(ArgumentError("Not a valid key"))
+function check_key(pkey::Integer, p::Integer)
+    (p ≤ 2 || iseven(p) || pkey < 1 || pkey ≥ p) && throw(ArgumentError("Not a valid key"))
+    nothing
+end

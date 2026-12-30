@@ -58,11 +58,29 @@ end
 
 @testset "Exceptions" begin
     @test_throws ArgumentError private_key(65536) # not a prime
+    @test_throws ArgumentError private_key(2)     # prime, but no 1 < a < 2
+    @test_throws ArgumentError private_key(25)    # composite square (5^2)
+    @test_throws ArgumentError private_key(121)   # composite square (11^2)
 
     @test_throws ArgumentError check_factor(99)   # not a prime
     @test_throws ArgumentError check_factor(-101) # less than 2
+    @test_throws ArgumentError check_factor(2)    # must be > 2
+    @test_throws ArgumentError check_factor(25)   # composite square (5^2)
+    @test_throws ArgumentError check_factor(121)  # composite square (11^2)
 
-    @test_throws ArgumentError check_key(101, 102)
+    @test_throws ArgumentError check_key(101, 102) # even modulus
+    @test_throws ArgumentError check_key(0, 23)    # non-positive key
+    @test_throws ArgumentError check_key(-5, 23)   # negative key
+    @test_throws ArgumentError check_key(23, 23)   # key == p
+    @test_throws ArgumentError check_key(24, 23)   # key > p
+    @test_throws ArgumentError check_key(2, 2)     # modulus must be > 2
+end
+
+@testset "edge cases" begin
+    @test private_key(3) == 2
+    @test public_key(23, 5, 1) == 5
+    @test public_key(big(23), big(5), big(6)) == big(8)
+    @test calc_secret(big(23), big(19), big(6)) == big(2)
 end
 
 
