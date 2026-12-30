@@ -1,4 +1,4 @@
-push!(LOAD_PATH, ".")
+(@__DIR__) ∈ LOAD_PATH || push!(LOAD_PATH, @__DIR__)
 
 using Random
 using YaGame
@@ -14,7 +14,7 @@ struct HPlayer <: APlayer
     repr::Symbol
 
     function HPlayer(symb::Symbol)
-        @assert symb ∈ Player_Symbols
+        symb ∈ Player_Symbols || throw(ArgumentError("Invalid player symbol: $symb"))
         new(symb)
     end
 end
@@ -23,7 +23,7 @@ struct RPlayer <: APlayer
     repr::Symbol
 
     function RPlayer(symb::Symbol)
-        @assert symb ∈ Player_Symbols
+        symb ∈ Player_Symbols || throw(ArgumentError("Invalid player symbol: $symb"))
         new(symb)
     end
 end
@@ -32,29 +32,36 @@ struct CPlayer <: APlayer
     repr::Symbol
 
     function CPlayer(symb::Symbol)
-        @assert symb ∈ Player_Symbols
+        symb ∈ Player_Symbols || throw(ArgumentError("Invalid player symbol: $symb"))
         new(symb)
     end
 end
 
 
-function get_move(hp::HPlayer, game)
-    #
-    # TODO
-    #
+function get_move(hp::HPlayer, game; io::IO = stdin)
+    avail = available_moves(game)
+    isempty(avail) && throw(ArgumentError("No available moves"))
+    while !eof(io)
+        line = strip(readline(io))
+        val = tryparse(Int, line)
+        !isnothing(val) && val ∈ avail && return val
+    end
+    throw(EOFError())
 end
 
 get_move(rp::RPlayer, game) = (rand ∘ available_moves)(game)
 
 function get_move(cp::CPlayer, game)::Int
-    (length ∘ available_moves)(game) == game.n && return (rand ∘ available_moves)(game)
+    n_empty = num_empty_cells(game)
+    n_empty == 0 && throw(ArgumentError("No available moves"))
+    n_empty == game.n * game.n && return rand(available_moves(game))
 
-    _minimax(game, cp.repr, true)[:position]
+    Int(_minimax(game, cp.repr, true)[:position])
 end
 
 repr(p::APlayer) = p.repr
 
-==(p₁::APlayer, p₂::APlayer) = p₁.repr == p₂.repr
+==(p₁::APlayer, p₂::APlayer) = typeof(p₁) === typeof(p₂) && p₁.repr == p₂.repr
 
 ##
 ## Internal

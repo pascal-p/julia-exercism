@@ -1,4 +1,6 @@
-push!(LOAD_PATH, "./src")
+let src = joinpath(@__DIR__, "src")
+    src ∈ LOAD_PATH || push!(LOAD_PATH, src)
+end
 
 using YaGame
 using YaPlayer
@@ -10,10 +12,11 @@ function play(
     disp_game = true,
     tsleep = 0.2,
 )
-
-    @assert x_player ≠ o_player &&
-            repr(x_player) == Player_Symbols[1] &&
-            repr(o_player) == Player_Symbols[2]
+    (
+        x_player ≠ o_player &&
+        repr(x_player) == Player_Symbols[1] &&
+        repr(o_player) == Player_Symbols[2]
+    ) || throw(ArgumentError("Expected distinct :X and :O players"))
 
     disp_game && show_num(Base.stdout, game)
     symbol = repr(x_player)

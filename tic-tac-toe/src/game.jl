@@ -12,7 +12,7 @@ struct Game <: AbstractGame
     current_winner::Vector{NSymb}
 
     function Game(n::Int = 3)
-        @assert n ≥ 3
+        n ≥ 3 || throw(ArgumentError("Board size must be ≥ 3, got $n"))
 
         board::Vector{typeof(Empty_Symb)} = fill(Empty_Symb, n * n)
         current_winner = [nothing]
@@ -21,14 +21,15 @@ struct Game <: AbstractGame
 end
 
 function reset!(game::Game, cell::Int)
-    @assert 0 ≤ cell < game.n * game.n "Got cell $(cell)!"
+    (0 ≤ cell < game.n * game.n) || throw(ArgumentError("Cell out of bounds: $cell"))
 
     game.board[cell+1] = Empty_Symb
     game.current_winner[1] = nothing
+    game
 end
 
 function move!(game::Game, cell::Int, player::Symbol)::Bool
-    @assert 0 ≤ cell < game.n * game.n
+    (0 ≤ cell < game.n * game.n) || throw(ArgumentError("Cell out of bounds: $cell"))
 
     if game.board[cell+1] == Empty_Symb
         game.board[cell+1] = player
@@ -37,8 +38,6 @@ function move!(game::Game, cell::Int, player::Symbol)::Bool
     else
         throw(ArgumentError("move $(cell) already played on $(game.board)"))
     end
-
-    return false
 end
 
 function has_empty_cells(game::Game)::Bool
