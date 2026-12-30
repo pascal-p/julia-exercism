@@ -1,69 +1,80 @@
-function lpp(n::Integer)::Union{Integer,Nothing}
-    n ≤ 0 && throw(ArgumentError("lpp is expecting a (stritcly) positive integer value"))
-
-    T = eltype(n)
-    m_cp = typemin(T)
-    m = 10^n - 1    # n = 7 => 9_999_999
-
-    d = 10^(n-1)    # 1000000, 999999
-    f = d - 1
-    for nix = m:-1:((m÷d)*f)     # 1_000_000)*999_999
-        for pix = nix:-1:((m÷d)*f) # 1_000_000)*999_999
-            cp = nix * pix
-
-            if ispalindrome(cp) && cp > m_cp
-                m_cp = cp
-
-            elseif cp < m_cp
-                break
-            end
-        end
-    end
-
-    m_cp > typemin(T) ? m_cp : nothing
+function lpp(n::Integer)
+    (n isa Bool || n ≤ 0) &&
+        throw(ArgumentError("lpp is expecting a strictly positive integer value"))
+    res = _dispatch_lpp(n, nothing)
+    res === nothing ? nothing : res[1]
 end
 
-function lpp(::Any)
-    throw(ArgumentError("lpp is expecting a (stritcly) positive integer value"))
+lpp(::Any) = throw(ArgumentError("lpp is expecting a strictly positive integer value"))
+
+function lpp₂(n::Integer; f::Real = 0.09)
+    (n isa Bool || n ≤ 0) &&
+        throw(ArgumentError("lpp₂ is expecting a strictly positive integer value"))
+    (0 < f ≤ 1) || throw(ArgumentError("f must satisfy 0 < f ≤ 1, got $f"))
+    _dispatch_lpp(n, f)
 end
 
-function lpp₂(n::Integer; f = 0.09)   # 0.0099 good for n < 6 / 0.00099: 7. 8
-    n ≤ 0 && throw(ArgumentError("lpp is expecting a (stritcly) positive integer value"))
+lpp₂(::Any; f::Real = 0.09) =
+    throw(ArgumentError("lpp₂ is expecting a strictly positive integer value"))
 
-    T = eltype(n)
-    m_cp = typemin(T)
-    p, q = zero(T), zero(T)
-
-    m = 10^n - 1
-    lim = ceil(Int, m * (1 - f))
-
-    for nix = m:-1:lim
-        for pix = nix:-1:lim
-            cp = nix * pix
-
-            if ispalindrome(cp) && cp > m_cp
-                m_cp = cp
-                p = nix
-                q = pix
-            elseif cp < m_cp
-                break
-            end
-        end
-    end
-
-    if m_cp > typemin(T)
-        return (m_cp, p, q)
+function _dispatch_lpp(n::Integer, f::Union{Real,Nothing})
+    if n ≤ 9
+        _largest_palindrome_product(Int64, Int(n), f)
+    elseif n ≤ 18
+        _largest_palindrome_product(Int128, Int(n), f)
     else
-        return nothing
+        _largest_palindrome_product(BigInt, Int(n), f)
     end
+end
+
+function _reverse_digits(x::T)::T where {T<:Integer}
+    rev = zero(T)
+    while x > zero(T)
+        x, d = divrem(x, T(10))
+        rev = rev * T(10) + d
+    end
+    rev
+end
+
+function _largest_palindrome_product(
+    ::Type{T},
+    n::Int,
+    f::Union{Real,Nothing},
+) where {T<:Integer}
+    n == 1 && return (T(9), T(9), T(1))
+
+    lo = T(10)^(n - 1)
+    scale = lo * T(10)
+    hi = scale - one(T)
+    lim = f === nothing ? lo : max(lo, ceil(T, hi * (1 - f)))
+    min_half = (lim * lim) ÷ scale
+
+    # Every 2n-digit palindrome is divisible by 11, so at least one factor is a
+    # multiple of 11. Iterate candidate 2n-digit palindromes from largest down.
+    eleven = T(11)
+    d_hi = hi - (hi % eleven)
+    for half ∈ hi:-1:max(lo, min_half)
+        pal = half * scale + _reverse_digits(half)
+        d_lo = max(lim, cld(pal, hi))
+        for d ∈ d_hi:(-eleven):d_lo
+            if pal % d == zero(T)
+                q = pal ÷ d
+                if lim ≤ q ≤ hi
+                    return (pal, max(d, q), min(d, q))
+                end
+            end
+        end
+    end
+
+    nothing
 end
 
 @inline function ispalindrome(n::Integer)::Bool
-    sn = string(n)
-    len = length(sn)
-
-    for l = 1:(len÷2)
-        sn[l] != sn[end-l+1] && return false
+    (n < 0 || (n % 10 == 0 && n ≠ 0)) && return false
+    rev = zero(n)
+    while n > rev
+        n, d = divrem(n, 10)
+        rev = rev * 10 + d
     end
-    true
+    n == rev || n == rev ÷ 10
 end
