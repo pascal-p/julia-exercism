@@ -71,7 +71,7 @@ quitting(_::State) = false
 quitting(_::Exit) = true
 
 next_state!(s::State, transition::Symbol) = get(s.transitions, transition, nothing)
-next_state!(s::State, transition::String) = s.transitions[transition|>Symbol]
+next_state!(s::State, transition::AbstractString) = next_state!(s, Symbol(transition))
 
 
 function labelinput(state)
