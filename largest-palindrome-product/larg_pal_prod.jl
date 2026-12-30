@@ -1,3 +1,9 @@
+"""
+    lpp(n::Integer)
+
+Return the largest palindrome made from the product of two `n`-digit integers
+(`n ≥ 1`), or `nothing` if none exists. Rejects non-positive and `Bool` inputs.
+"""
 function lpp(n::Integer)
     (n isa Bool || n ≤ 0) &&
         throw(ArgumentError("lpp is expecting a strictly positive integer value"))
@@ -7,6 +13,13 @@ end
 
 lpp(::Any) = throw(ArgumentError("lpp is expecting a strictly positive integer value"))
 
+"""
+    lpp₂(n::Integer; f::Real = 0.09)
+
+Return `(palindrome, p, q)` for the largest palindrome made from two `n`-digit
+integers in `[⌈(10^n - 1)(1 - f)⌉, 10^n - 1]` with `0 < f ≤ 1`, or `nothing`
+if none exists in that window.
+"""
 function lpp₂(n::Integer; f::Real = 0.09)
     (n isa Bool || n ≤ 0) &&
         throw(ArgumentError("lpp₂ is expecting a strictly positive integer value"))
@@ -69,6 +82,12 @@ function _largest_palindrome_product(
     nothing
 end
 
+"""
+    ispalindrome(n::Integer) -> Bool
+
+Check whether integer `n` is a base-10 palindrome using zero-allocation
+half-digit reversal. Negative integers always return `false`.
+"""
 @inline function ispalindrome(n::Integer)::Bool
     (n < 0 || (n % 10 == 0 && n ≠ 0)) && return false
     rev = zero(n)
