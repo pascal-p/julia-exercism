@@ -50,6 +50,12 @@ false
 
 [Pac-Man]: https://en.wikipedia.org/wiki/Pac-Man
 
+## Lessons learned
+
+- **Complete truth-table coverage & duplicate test fix:** `Task 3` previously duplicated `lose(true, false)` and omitted `lose(false, false)`, while `Task 4` only checked 4 of the 8 combinations for `win`. Expanded `runtests.jl` to cover every row of all four truth tables.
+- **Strict `Bool` dispatch verified:** Keeping `::Bool` parameter annotations ensures non-boolean values (`Int`, `Nothing`, `String`) fail loudly with `MethodError` rather than silently coercing, and this is now tested directly.
+- **Short-form definitions & docstrings:** Converted `win` to short-form one-liner syntax, removed redundant `::Bool` return-type annotations, normalized docstring signatures to 4-space indentation with `julia-repl` code fences, and added concise behavior summaries.
+
 ## Source
 
 ### Created by
