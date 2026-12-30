@@ -1,5 +1,11 @@
 import Base: ==
 
+"""
+    SgfTree(properties=Dict{String,Vector{String}}(), children=SgfTree[])
+
+Node in a Smart Game Format (SGF) game tree, storing its uppercase `properties`
+mapping (each key to one or more text values) and ordered `children` subtrees.
+"""
 struct SgfTree
     properties::Dict{String,Vector{String}}
     children::Vector{SgfTree}
@@ -45,6 +51,17 @@ function expect!(p::Parser, expected::Char)
     ch
 end
 
+"""
+    parse_sgf(input::AbstractString) -> SgfTree
+
+Parse a Smart Game Format (SGF) string into an `SgfTree`.
+
+Follows SGF4 `Text` rules for property values: backslash escapes preserve the
+following character, `\\` followed by `\\n` is stripped as a soft line break,
+unescaped `\\n` is preserved, and all other whitespace is normalized to `' '`.
+Throws `ArgumentError` on malformed syntax, lowercase or duplicate keys, or
+trailing input.
+"""
 function parse_sgf(input::AbstractString)::SgfTree
     isempty(input) && throw(ArgumentError("tree missing"))
     p = Parser(input)
@@ -127,19 +144,10 @@ function _parse_value!(p::Parser)::String
         if ch == '\\'
             at_eof(p) && throw(ArgumentError("unclosed property value"))
             esc = advance!(p)
-            if esc == '\n'
-                continue
-            elseif isspace(esc)
-                write(buf, ' ')
-            else
-                write(buf, esc)
-            end
-        elseif ch == '\n'
-            write(buf, '\n')
-        elseif isspace(ch)
-            write(buf, ' ')
+            esc == '\n' && continue
+            write(buf, isspace(esc) ? ' ' : esc)
         else
-            write(buf, ch)
+            write(buf, ch ≠ '\n' && isspace(ch) ? ' ' : ch)
         end
     end
 
