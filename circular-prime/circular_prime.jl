@@ -1,8 +1,10 @@
 const FIRST_PRIME = [2, 3, 5, 7, 11, 13, 17, 19]
 
-##
-## A data structure for the sieve of Eratosthenes
-##
+"""
+    Sieve{T}(cp::Vector{T}, flag::Vector{Bool}, n::T)
+
+Data structure for the sieve of Eratosthenes over candidate primes `cp` up to `n`.
+"""
 struct Sieve{T}
     n::T                 ## limit
     np::T                ## number of primes
@@ -36,6 +38,11 @@ struct Sieve{T}
     end
 end
 
+"""
+    prime_list(s::Sieve{T}) -> Vector{T}
+
+Return a vector of all primes stored in sieve `s`.
+"""
 function prime_list(s::Sieve{T}) where {T}
     jx, primes = one(T), Vector{T}(undef, s.np)
     for ix ∈ eachindex(s.cp)
@@ -69,6 +76,11 @@ end
 Base.length(iter::Sieve{T}) where {T} = iter.np
 Base.eltype(iter::Sieve{T}) where {T} = T
 
+"""
+    is_prime(s::Sieve{T}, n::T) -> Bool
+
+Return `true` if `n` is prime according to sieve `s`, using binary search over `s.cp`.
+"""
 function is_prime(s::Sieve{T}, n::T) where {T}
     @assert n ≤ s.n "Expected n:$(n) to be ≤ $(s.n)"
     n < 2 && return false
@@ -104,6 +116,12 @@ function _has_only_odd_nonfive_digits(p::Integer)
     true
 end
 
+"""
+    circular_prime(n::Integer)
+
+Return the count of circular primes `≤ n` (primes for which every digit rotation
+is also prime, even when a rotation exceeds `n`).
+"""
 function circular_prime(n::Integer)
     n < 2 && return zero(n)
     max_p = iseven(n) ? n - 1 : n
@@ -127,6 +145,11 @@ function circular_prime(n::Integer)
     cnt
 end
 
+"""
+    eratosthenes!(cp::Vector{T}, flag::Vector{Bool}, n::Integer)
+
+Eliminate composite candidates in `cp` up to `n` in place using `flag`.
+"""
 function eratosthenes!(cp::Vector{T}, flag::Vector{Bool}, n::Integer) where {T}
     length(cp) < 9 && return nothing
     ix_pf = 2
@@ -161,6 +184,11 @@ function eratosthenes!(cp::Vector{T}, flag::Vector{Bool}, n::Integer) where {T}
     nothing
 end
 
+"""
+    rotation(p::T) -> Vector{T}
+
+Return all unique cyclic base-10 digit rotations of positive integer `p`.
+"""
 function rotation(p::T) where {T<:Integer}
     len = ndigits(p)
     pow10 = T(10)^(len - 1)
