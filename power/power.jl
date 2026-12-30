@@ -7,16 +7,18 @@ macro base_power(fn)
 
         # replace body
         fn.args[2] = quote
-            b < 0 && throw(ArgumentError("exponent should be ≥ 0"))
-            x == 0 && b == 0 && throw(ArgumentError("undertermined form"))
+            ($x isa Bool || $b isa Bool) &&
+                throw(ArgumentError("arguments must be non-boolean integers"))
+            $b < 0 && throw(ArgumentError("exponent should be ≥ 0"))
+            $x == 0 && $b == 0 && throw(ArgumentError("indeterminate form"))
 
-            b == 0 && return (1, 0)
+            $b == 0 && return (one($x), 0)
 
-            x == 0 && return (0, 0)
-            x == 1 && return (1, 0)
+            $x == 0 && return (zero($x), 0)
+            $x == 1 && return (one($x), 0)
 
-            b == 1 && return (x, 0)
-            b == 2 && return (x * x, 0)
+            $b == 1 && return ($x, 0)
+            $b == 2 && return ($x * $x, 1)
 
             $(fn.args[2])
         end
@@ -45,8 +47,12 @@ end
 
         c += 1
         y = x * x
-        p = f_power(y, floor(Int, b / 2))
-        return b % 2 == 1 ? x * p : p
+        p = f_power(y, b ÷ 2)
+        if isodd(b)
+            c += 1
+            return x * p
+        end
+        return p
     end
 
     return (f_power(x, b), c)
@@ -54,25 +60,26 @@ end
 
 @base_power function fast_power(x::Integer, b::Integer)::TInt
     c = 0
-    r, y = 1, x
-    b_is_odd = b % 2 == 1
+    r = one(x)
+    base = x
+    exp = b
+    have_r = false
 
-    while b > 1
-        if b % 2 == 1
-            b -= 1
-            r *= y
-        else
-            r = x * x
-            b ÷= 2
+    while exp > 0
+        if isodd(exp)
+            if have_r
+                r *= base
+                c += 1
+            else
+                r = base
+                have_r = true
+            end
         end
-        x = r
-        c += 1
-    end
-
-    # @assert b == 1
-    if b_is_odd
-        r *= y
-        c += 1
+        exp ÷= 2
+        if exp > 0
+            base *= base
+            c += 1
+        end
     end
     (r, c)
 end
