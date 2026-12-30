@@ -18,9 +18,18 @@ struct GoBoard
     y_lim::TT
 
     function GoBoard(board::Vector{String})
-        @assert length(board) > 0
+        isempty(board) && throw(ArgumentError("Board must not be empty"))
         y_lim = length(board)
         x_lim = length(board[1])
+        x_lim == 0 && throw(ArgumentError("Board rows must not be empty"))
+        for row in board
+            length(row) == x_lim ||
+                throw(ArgumentError("Board rows must have equal length"))
+            for ch in row
+                ch in (BLACK, WHITE, NONE) ||
+                    throw(ArgumentError("Invalid cell character: $ch"))
+            end
+        end
         c_board = [board...]
         new(c_board, x_lim, y_lim)
     end
@@ -47,27 +56,15 @@ function territory(goboard::GoBoard, x::TT, y::TT)::Tuple{Char,SP}
     (!(1 ≤ x ≤ goboard.x_lim) || !(1 ≤ y ≤ goboard.y_lim)) &&
         throw(ArgumentError("Invalid coordinate"))
 
-    goboard.board[y][x] != NONE && return (NONE, Set())
+    goboard.board[y][x] != NONE && return (NONE, Set{Point}())
 
-    neighbors = get_neighbors(goboard, x, y)
-    length(neighbors) == 0 && return (NONE, Set([Point(x, y)])) # very unlikely, but for board with 1 cell
-
-    count = get_color_partition(goboard, neighbors)
-    count[BLACK] > 0 &&
-        count[WHITE] == 0 &&
-        count[NONE] == 0 &&
-        (return (BLACK, Set([Point(x, y)])))
-    count[BLACK] == 0 &&
-        count[WHITE] > 0 &&
-        count[NONE] == 0 &&
-        (return (WHITE, Set([Point(x, y)])))
-
-    get_territory(goboard, neighbors)
+    get_territory(goboard, Point(x, y))
 end
 
 function territory(goboard::GoBoard, x::Integer, y::Integer)
-    (x < 1 || y < 1) && throw(ArgumentError("Invalid coordinate"))
-    territory(goboard, TT(x), TT(y)) # truncation can happen!
+    (!(1 ≤ x ≤ goboard.x_lim) || !(1 ≤ y ≤ goboard.y_lim)) &&
+        throw(ArgumentError("Invalid coordinate"))
+    territory(goboard, TT(x), TT(y))
 end
 
 territory(goboard::GoBoard, p::Point)::Tuple{Char,SP} = territory(goboard, p.x, p.y)
@@ -118,32 +115,33 @@ function get_color_partition(goboard::GoBoard, neighbors::VP)::Dict{Char,TT}
     count
 end
 
-function get_territory(goboard::GoBoard, neighbors::VP)::Tuple{Char,SP}
-    done, territory = VP(), VP()
-    color = ' '
+function get_territory(goboard::GoBoard, start::Point)::Tuple{Char,SP}
+    visited = Set{Point}([start])
+    queue = Point[start]
+    has_black = false
+    has_white = false
 
-    while length(neighbors) > 0
-        p = neighbors[1]
-        xy_color = goboard.board[p.y][p.x]
-        if color == ' '
-            (xy_color) != NONE && (color = xy_color)
-        elseif color == WHITE && xy_color == BLACK
-            color = NONE
-        elseif color == WHITE && xy_color == BLACK
-            color = NONE
-        end
-        if xy_color ∈ (BLACK, WHITE)
-            neighbors = [neighbors[2:end]...]
-            push!(done, p)
-        else
-            c_neighbors =
-                [ρ for ρ ∈ get_neighbors(goboard, p.x, p.y) if ρ ∉ neighbors && p ∉ done]
-            push!(territory, p)
-            push!(done, p)
-            neighbors = [neighbors[2:end]..., c_neighbors...]
+    while !isempty(queue)
+        p = pop!(queue)
+        for nb ∈ get_neighbors(goboard, p.x, p.y)
+            cell = goboard.board[nb.y][nb.x]
+            if cell == BLACK
+                has_black = true
+            elseif cell == WHITE
+                has_white = true
+            elseif nb ∉ visited
+                push!(visited, nb)
+                push!(queue, nb)
+            end
         end
     end
 
-    color == ' ' && (color = NONE)
-    (color, Set(territory))
+    owner = if has_black && !has_white
+        BLACK
+    elseif has_white && !has_black
+        WHITE
+    else
+        NONE
+    end
+    (owner, visited)
 end
