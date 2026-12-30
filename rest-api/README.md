@@ -39,6 +39,14 @@ Your task is to implement a simple [RESTful API](https://en.wikipedia.org/wiki/R
   - [GitHub](https://developer.github.com/v3/)
   - [Reddit](https://www.reddit.com/dev/api/)
 
+## Lessons learned
+
+- **Floating-point cancellation requires explicit `atol`:** In Julia, `isapprox(x, 0.0)` defaults to `atol = 0`, so `1e-17 ≈ 0.0` evaluates to `false`. Checking `isapprox(val, 0.0; atol = ZERO_TOL)` before `< 0.0` in `_post_update!` (and snapping near-zero balances in `calc_balance`) prevents ghost debts like `2.77e-17` after `0.3 - 0.1 - 0.2`.
+- **Instance isolation instead of global mutable state:** Constructing `RestAPI(hdb)` previously mutated the global `Model.YA_users` ref (and `RestAPI(Dict{String,...})` threw a `MethodError` in `add_to_users!`), while `POST /add` ignored its `api` argument. Giving each `RestAPI(hdb)` its own `Ref(Model.Users(...))` and threading `api.db[]` into `Model.create_user` isolates instances cleanly.
+- **Full `/users` query support & HTTP error codes:** Extended `GET /users` to support both single-user (`{"user": "..."}`) and sorted multi-user (`{"users": [...]}`) payloads, return `404` for unknown users and unknown `GET` routes, and return `409` on duplicate user creation in `POST /add`.
+- **Fixed broken model helpers & removed brittle macro:** Repaired `Model.User(::AbstractDict)` (previously accessed `.name` on a `Dict` and hardcoded zero balance), `Model.create_iou`, and `Model.stringify`, and replaced the fragile `@with_payload_ckeck` AST-indexing macro with direct `!isempty(payload)` guards.
+- **Idiomatic Julia & docstrings:** Widened string parameters to `AbstractString`, used `sum(...; init = zero(Money))`, `findfirst`, short-circuit guards, `∈`/`≠`/`≥`, implicit final returns, and 4-space indented docstring signatures across `Model.jl` and `rest_api.jl`.
+
 ## Exception messages
 
 Sometimes it is necessary to raise an exception. When you do this, you should include a meaningful error message to

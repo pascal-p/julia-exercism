@@ -32,6 +32,13 @@ To raise a message with an exception, just write it as an argument to the except
 throw(ArgumentError("Meaningful message indicating the source of the error"))
 ```
 
+## Lessons learned
+
+- **Infinite recursion in `Base.show(::IO, ::TreeNode)`:** The original `show` tested `parent == nothing` (comparing the `Base.parent` function instead of `tn.parent`) and printed both `tn.parent` and `tn.left`/`tn.right`, causing a `StackOverflowError` on any parent-linked tree. Printing only `(data, left, right)` keeps `show` acyclic and safe.
+- **Missing `parent` links and input aliasing:** `_buildtree(tn::TreeNode)` returned the caller's node without copying or linking `parent` pointers, and `set_left!`/`set_right!` never set `child.parent = zipper.tree` — breaking `up!` on `TreeNode`-constructed trees and newly attached subtrees, and mutating caller inputs. Deep-copying and wiring `parent` links in `_buildtree` and `set_left!`/`set_right!` fixes both issues.
+- **Dead-end safety and `ArgumentError` validation:** Guarding `isnothing(zipper.tree)` in `left!`, `right!`, and `up!` prevents `FieldError` after reaching a dead end; `set_value`, `set_left!`, and `set_right!` now throw `ArgumentError` on an empty focus or mismatched value type instead of `@assert`.
+- **Parametric concrete types & `Base` contracts:** Parameterized `TreeNode{T}` and `Zipper{T}` with concrete `Union{TreeNode{T}, Nothing}` fields instead of abstract `Union{TreeNode, Nothing}`, implemented `Base.:(==)` for `Zipper`, generalized `_buildtree` to `AbstractDict`, fixed `_buildtree(Any)` shadowing the `Any` type, replaced single-iteration `while` loops with direct dispatch, and added 4-space indented docstrings across the public API.
+
 ## Running the tests
 
 To run the tests, run `julia runtests.jl`

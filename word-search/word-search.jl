@@ -1,210 +1,75 @@
-const DIRS = [7, 0, 1, 6, -1, 2, 5, 4, 3] # cf. check_matching_dir...
+const NT_RANGE = NamedTuple{(:_start, :_end),Tuple{Tuple{Int,Int},Tuple{Int,Int}}}
 
-const NT_RANGE = NamedTuple{(:_start, :_end), Tuple{Tuple{Int64, Int64}, Tuple{Int64, Int64}}}
-const NT_DIM = NamedTuple{(:nrows, :ncols), Tuple{Int64, Int64}}
+# All 8 search directions as (row_step, col_step): N, NE, E, SE, S, SW, W, NW
+const DIRECTIONS = ((-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1))
 
-const DM = Union{Nothing, Dict{String, NT_RANGE}}
+"""
+    WordSearch(grid::AbstractVector{<:AbstractString})
 
-macro for_(expr, body)
-  quote
-    $(esc(expr.args[1]))        # init
-
-    while $(esc(expr.args[3]))  # loop
-      $(esc(body))
-      $(esc(expr.args[5]))      # update
-    end
-  end
-end
-
+Construct a rectangular character-grid word search puzzle from `grid`.
+Throws `ArgumentError` if `grid` is empty, has empty rows, or has ragged row lengths.
+"""
 struct WordSearch
-  grid::AbstractVector{AbstractString}
-  dim::NT_DIM
-end
+    grid::Matrix{Char}
 
-WordSearch(grid::AbstractVector{<: AbstractString}) = WordSearch(grid, (nrows=length(grid), ncols=length(grid[1])))
+    function WordSearch(grid::AbstractVector{<:AbstractString})
+        isempty(grid) && throw(ArgumentError("grid must not be empty"))
+        rows = [collect(row) for row ∈ grid]
+        nrows, ncols = length(rows), length(rows[1])
+        ncols == 0 && throw(ArgumentError("grid rows must not be empty"))
+        all(r -> length(r) == ncols, rows) ||
+            throw(ArgumentError("all grid rows must have the same length"))
 
-function find(ws::WordSearch, words::AbstractVector{<: AbstractString})
-  result = Dict{Symbol, NT_RANGE}()
-
-  for word ∈ words
-    coord = (row=1, col=1)
-    dir = -1
-    flag, match = multi_search(ws, word, coord, dir)
-    flag && (result[Symbol(word)] = match[word])
-  end
-
-  length(result) == 0 ? nothing : result
-end
-
-function multi_search(ws::WordSearch, word::AbstractString, coord, dir)::Tuple{Bool, DM}
-  _match::DM = nothing
-  ix = 1
-
-  for r ∈ coord.row:ws.dim.nrows, c ∈ coord.col:ws.dim.ncols
-    word[ix] != ws.grid[r][c] && continue
-
-    matches = neighboring_search(ws, word, ix + 1, r, c)
-
-    length(matches) == 0 && continue
-    ix += 1
-    _match === nothing && (_match = Dict{String, NT_RANGE}(word => (_start=(r, c), _end=(-1, -1))))
-
-    for (rm, cm, dm) ∈ matches # dm is the direction of the match
-      (dir != -1 && dm != dir) && continue
-
-      # check if there is a full match in the given direction!
-      _coord = (row=rm, col=cm, dir=dm)
-      if (_end = check_matching_dir(ws, word, ix, _coord)) !== nothing
-        _match[word] = (_start=_match[word]._start, _end=_end)
-        return (true, _match)
-      end
+        mat = Matrix{Char}(undef, nrows, ncols)
+        for rx ∈ 1:nrows, cx ∈ 1:ncols
+            mat[rx, cx] = rows[rx][cx]
+        end
+        new(mat)
     end
-
-    _match = nothing
-    ix = 1
-    dir = -1
-  end
-
-  (false, nothing)
 end
-
 
 """
-  Directions are as follows:
+    find(ws::WordSearch, words::AbstractVector{<:AbstractString}) -> Union{Nothing,Dict{Symbol,NT_RANGE}}
 
-  | 7 | 0 | 1 |
-  |---+---+---|
-  | 6 |   | 2 |
-  |---+---+---|
-  | 5 | 4 | 3 |
+Search `ws` in all 8 directions for each word in `words`. Returns a `Dict` mapping each found
+word (as a `Symbol`) to `(_start = (row, col), _end = (row, col))`, or `nothing` if none are found.
 """
-function check_matching_dir(ws::WordSearch, word::AbstractString, ix::Int, coord::NamedTuple)
-  jx = ix
-  lim = word |> length
-  (frow, fcol) = (coord.row, coord.col)
-
-  if coord.dir ∈ [0, 4]
-    (flag, jx, frow) = _dir_up_down(ws, word, (ix, jx), coord, frow,lim)
-    !flag && return nothing
-
-  elseif coord.dir ∈ (1, 5)
-    (flag, jx, frow, fcol) = _dir_dia_up(ws, word, (ix, jx), coord, frow, fcol, lim)
-    !flag && return nothing
-
-  elseif coord.dir ∈ (2, 6)
-    (flag, jx, fcol) = _dir_left_right(ws, word, (ix, jx), coord, fcol, lim)
-    !flag && return nothing
-
-  elseif coord.dir ∈ (3, 7)
-    (flag, jx, frow, fcol) = _dir_dia_down(ws, word, (ix, jx), coord, frow, fcol, lim)
-    !flag && return nothing
-
-  else
-    nothing # or exception?
-  end
-
-  jx > lim ? (frow, fcol) : nothing
+function find(ws::WordSearch, words::AbstractVector{<:AbstractString})
+    result = Dict{Symbol,NT_RANGE}()
+    for word ∈ words
+        loc = find_word(ws, word)
+        loc !== nothing && (result[Symbol(word)] = loc)
+    end
+    isempty(result) ? nothing : result
 end
 
-function _dir_up_down(ws::WordSearch, word::AbstractString, tix::Tuple{Int, Int}, coord::NamedTuple, frow, lim)
-  (ix, jx) = tix
-  range = if coord.dir == 0
-    coord.row:-1:1
-  elseif coord.dir == 4
-    coord.row:ws.dim.nrows
-  else
-    throw(ArgumentError("direction $(coord.dir) is not meaningful in this function context"))
-  end
+"""
+    find_word(ws::WordSearch, word::AbstractString) -> Union{Nothing,NT_RANGE}
 
-  for r ∈ range
-    jx > lim && break
-    word[jx] != ws.grid[r][coord.col] && return (false, nothing, nothing)
-    jx += 1
-    frow = r
-  end
-  (true, jx, frow)
-end
+Locate the first occurrence of `word` in `ws` along any of the 8 compass directions.
+Returns `(_start = (r₁, c₁), _end = (r₂, c₂))` or `nothing` if not found.
+"""
+function find_word(ws::WordSearch, word::AbstractString)::Union{Nothing,NT_RANGE}
+    chars = collect(word)
+    isempty(chars) && return nothing
 
-function _dir_left_right(ws::WordSearch, word::AbstractString, tix::Tuple{Int, Int}, coord::NamedTuple, fcol, lim)
-  (ix, jx) = tix
-  range = if coord.dir == 2
-    coord.col:ws.dim.ncols
-  elseif coord.dir == 6
-    coord.col:-1:1
-  else
-    throw(ArgumentError("direction $(coord.dir) is not meaningful in this function context"))
-  end
+    n = length(chars)
+    nrows, ncols = size(ws.grid)
 
-  for c ∈ range
-    jx > lim && break
-    word[jx] != ws.grid[coord.row][c] && return (false, nothing, nothing)
-    jx += 1
-    fcol = c
-  end
-  (true, jx, fcol)
-end
+    for rx ∈ 1:nrows, cx ∈ 1:ncols
+        ws.grid[rx, cx] ≠ chars[1] && continue
+        n == 1 && return (_start = (rx, cx), _end = (rx, cx))
 
-function _dir_dia_up(ws::WordSearch, word::AbstractString, tix::Tuple{Int, Int}, coord::NamedTuple, frow, fcol, lim)
-  local (ix, jx) = tix
-  if coord.dir == 1
-    @for_ ((r, c) = (coord.row, coord.col); r ≥ 1 && c ≤ ws.dim.ncols; (r -= 1, c += 1)) begin
-      jx > lim && break
-      word[jx] != ws.grid[r][c] && return (false, jx, nothing, nothing)
-      jx += 1
-      (frow, fcol) = (r, c)
-    end
-  elseif coord.dir == 5
-    @for_ ((r, c) = (coord.row, coord.col); r ≤ ws.dim.ncols && c ≥ 1; (r += 1, c -= 1)) begin
-      jx > lim && break
-      (word[jx] != ws.grid[r][c]) && return (false, jx, nothing, nothing)
-      (frow, fcol) = (r, c)
-      jx += 1
-    end
-  else
-    throw(ArgumentError("direction $(coord.dir) is not meaningful in this function context"))
-  end
-  (true, jx, frow, fcol)
-end
+        for (dr, dc) ∈ DIRECTIONS
+            end_r = rx + (n - 1) * dr
+            end_c = cx + (n - 1) * dc
+            (1 ≤ end_r ≤ nrows && 1 ≤ end_c ≤ ncols) || continue
 
-function _dir_dia_down(ws::WordSearch, word::AbstractString, tix::Tuple{Int, Int}, coord::NamedTuple, frow, fcol, lim)
-  (ix, jx) = tix
-  if coord.dir == 3
-    @for_ ((r, c) = (coord.row, coord.col); r ≤ ws.dim.nrows && c ≤ ws.dim.ncols; (r += 1, c += 1)) begin
-      jx > lim && break
-      word[jx] != ws.grid[r][c] && return (false, jx, nothing, nothing)
-      jx += 1
-      (frow, fcol) = (r, c)
-    end
-  elseif coord.dir == 7
-    @for_ ((r, c) = (coord.row, coord.col); r ≥ 1  && c ≥ 1; (r -= 1, c -= 1)) begin
-      jx > lim && break
-      word[jx] != ws.grid[r][c] && return (false, jx, nothing, nothing)
-      jx += 1
-      (frow, fcol) = (r, c)
-    end
-  else
-    throw(ArgumentError("direction $(coord.dir) is not meaningful in this function context"))
-  end
-  (true, jx, frow, fcol)
-end
-
-function neighboring_search(ws::WordSearch, word::AbstractString, ix::Int, rₒ::Int, cₒ::Int)
-  matches = []
-  ix_dir = 1
-
-  for x ∈ rₒ-1:rₒ+1
-    if x ≤ 0 || x > ws.dim.nrows
-      ix_dir += 3
-      continue
+            if all(kx -> ws.grid[rx+kx*dr, cx+kx*dc] == chars[kx+1], 1:(n-1))
+                return (_start = (rx, cx), _end = (end_r, end_c))
+            end
+        end
     end
 
-    for y ∈ cₒ-1:cₒ+1
-      (y ≤ 0 || y > ws.dim.ncols) && (ix_dir += 1; continue)
-      x == rₒ && y == cₒ && (ix_dir += 1; continue)
-      word[ix] == ws.grid[x][y] && push!(matches, (x, y, DIRS[ix_dir]))
-      ix_dir += 1
-    end
-  end
-
-  matches
+    nothing
 end

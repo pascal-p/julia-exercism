@@ -1,135 +1,155 @@
-const EOF = '@'
+import Base: ==
 
-@enum StateName begin
-  INIT
-  PREKEY
-  KEY
-  PREVALUE
-  VALUE
-  KV_READ
-  DONE
-end
+"""
+    SgfTree(properties=Dict{String,Vector{String}}(), children=SgfTree[])
 
-@enum DS begin
-  PROPS
-  CHILDREN
-end
-
-mutable struct State
-  ix::Integer
-  ch::Char
-  name::StateName
-  ds::DS
-  props::Dict
-  children::Vector
-
-  State() = new(0, ' '::Char, INIT::StateName, PROPS::DS, (), [])
-end
-
-struct Parser
-  input_str::String
-  lim::Integer
-  state::State
-end
-
+Node in a Smart Game Format (SGF) game tree, storing its uppercase `properties`
+mapping (each key to one or more text values) and ordered `children` subtrees.
+"""
 struct SgfTree
-  properties::Dict
-  chldren::Vector
+    properties::Dict{String,Vector{String}}
+    children::Vector{SgfTree}
 
-  function SgfTree(props::Dict, children::Vector)
-    # TODO: a bit of validation
-    new(props, children)
-  end
+    function SgfTree(
+        properties::AbstractDict{<:AbstractString,<:AbstractVector{<:AbstractString}} = Dict{
+            String,
+            Vector{String},
+        }(),
+        children::AbstractVector{SgfTree} = SgfTree[],
+    )
+        props = Dict{String,Vector{String}}(
+            String(k) => String[String(v) for v ∈ vs] for (k, vs) ∈ properties
+        )
+        new(props, collect(SgfTree, children))
+    end
 end
 
-function parse(parser::Parser)::SgfTree
-  ckey, cval, state_changed = ("", "", false)
-  while true
-    if parser.state.name == INIT::StateName
-      init_state!(parser)
-      parser.state.name == DONE::StateName && break
+==(a::SgfTree, b::SgfTree) = a.properties == b.properties && a.children == b.children
+
+mutable struct Parser{S<:AbstractString}
+    input::S
+    pos::Int
+    eof::Int
+
+    Parser(input::S) where {S<:AbstractString} =
+        new{S}(input, firstindex(input), lastindex(input))
+end
+
+at_eof(p::Parser) = p.pos > p.eof
+peek_char(p::Parser)::Char = p.input[p.pos]
+
+function advance!(p::Parser)::Char
+    at_eof(p) && throw(ArgumentError("unexpected end of input"))
+    ch = p.input[p.pos]
+    p.pos = nextind(p.input, p.pos)
+    ch
+end
+
+function expect!(p::Parser, expected::Char)
+    ch = advance!(p)
+    ch == expected || throw(ArgumentError("expected '$expected', got '$ch'"))
+    ch
+end
+
+"""
+    parse_sgf(input::AbstractString) -> SgfTree
+
+Parse a Smart Game Format (SGF) string into an `SgfTree`.
+
+Follows SGF4 `Text` rules for property values: backslash escapes preserve the
+following character, `\\` followed by `\\n` is stripped as a soft line break,
+unescaped `\\n` is preserved, and all other whitespace is normalized to `' '`.
+Throws `ArgumentError` on malformed syntax, lowercase or duplicate keys, or
+trailing input.
+"""
+function parse_sgf(input::AbstractString)::SgfTree
+    isempty(input) && throw(ArgumentError("tree missing"))
+    p = Parser(input)
+    peek_char(p) == '(' || throw(ArgumentError("tree missing"))
+    tree = _parse_tree!(p)
+    at_eof(p) || throw(ArgumentError("unexpected trailing characters"))
+    tree
+end
+
+function _parse_tree!(p::Parser)::SgfTree
+    expect!(p, '(')
+    at_eof(p) && throw(ArgumentError("unclosed tree"))
+    peek_char(p) == ';' || throw(ArgumentError("tree with no nodes"))
+
+    nodes = SgfTree[]
+    while !at_eof(p) && peek_char(p) == ';'
+        push!(nodes, _parse_node!(p))
     end
 
-    if parser.state.name == PREKEY::StateName
-      next_char!(parser)
-      parser.state.ch == EOF && return SgfTree(parser.state.props, parser.state.children)
+    variations = SgfTree[]
+    while !at_eof(p) && peek_char(p) == '('
+        push!(variations, _parse_tree!(p))
     end
 
-    ckey, state_changed = prekey_state!(parser, ckey, state_changed)
+    expect!(p, ')')
 
-    if parser.state.ch == '['
-      parser.state.name = VALUE::StateName
-      next_char!(parser; raise_ex=true)
-     else
-       throw(ArgumentError("Unexpected character"))
+    append!(nodes[end].children, variations)
+    for ix ∈ (length(nodes)-1):-1:1
+        push!(nodes[ix].children, nodes[ix+1])
+    end
+    nodes[1]
+end
+
+function _parse_node!(p::Parser)::SgfTree
+    expect!(p, ';')
+    props = Dict{String,Vector{String}}()
+
+    while !at_eof(p) && peek_char(p) ∉ (';', '(', ')')
+        key = _parse_key!(p)
+        haskey(props, key) && throw(ArgumentError("duplicate property key: $key"))
+        props[key] = _parse_values!(p)
     end
 
-    cval = value_state!(parser, cval)
-    @assert parser.state.name == KV_READ::StateName
-
-    (ckey, cval) = update_tree(parser, ckey, cval)  ## we have a ckey/cval pair - record it and prep. for next value
-    state_changed, ckey = dispatch(parser, ckey, state_changed)
-
-    parser.state.name == DONE::StateName && break
-  end
-
-  @assert parser.state.name == DONE::StateName
-  SgfTree(parser.state.props, parser.state.children)
+    SgfTree(props, SgfTree[])
 end
 
-function init_state!(state::State)
-  # TODO
-end
-
-function prekey_state!(parser::Parser, ckey::String, state_changed::Bool)
-  while parser.state.name == PREKEY::StateName
-    if 'A' ≤ parser.state.ch ≤ 'Z'
-      ckey = string(ckey, parser.state.ch)
-      parser.state.name = KEY::StateName
-    elseif parser.state.ch == ')' && parser.state.ix == parser.lim
-      parser.state.name = DONE::StateName
-    else
-      throw(ArgumentError("Unexpected character - got $(parser.state.ch)"))
+function _parse_key!(p::Parser)::String
+    buf = IOBuffer()
+    while !at_eof(p) && peek_char(p) ∉ ('[', ';', '(', ')')
+        ch = advance!(p)
+        'A' ≤ ch ≤ 'Z' || throw(ArgumentError("property must be in uppercase, got '$ch'"))
+        write(buf, ch)
     end
 
-    state_changed = true
-  end
-  (ckey, state_changed)
+    key = String(take!(buf))
+    isempty(key) && throw(ArgumentError("missing property key"))
+    (!at_eof(p) && peek_char(p) == '[') ||
+        throw(ArgumentError("properties without delimiter"))
+    key
 end
 
-function key_state!(parser::Parser, ckey::String)
-  while parser.state.name == KEY::StateName
-    if 'A' ≤ parser.state.ch ≤ 'Z'
-      ckey = string(ckey, parser.state.ch)
-      next_char!(parser; raise_ex=true)
-    elseif parser.state.ch == '['
-      parser.state.name = PREVALUE::StateName
-    else
-      throw(ArgumentError("Unexpected character"))
+function _parse_values!(p::Parser)::Vector{String}
+    vals = String[]
+    while !at_eof(p) && peek_char(p) == '['
+        push!(vals, _parse_value!(p))
     end
-  end
-  ckey
+    isempty(vals) && throw(ArgumentError("properties without delimiter"))
+    vals
 end
 
-function value_state!(parser::Parser, cval)
-  # TODO
-end
+function _parse_value!(p::Parser)::String
+    expect!(p, '[')
+    buf = IOBuffer()
 
-function dispatch(parser::Parser, ckey::String, state_changed::Bool)
-  # TODO
-end
+    while true
+        at_eof(p) && throw(ArgumentError("unclosed property value"))
+        ch = advance!(p)
+        ch == ']' && break
 
-function update_tree(parser::Parser, cke::String, cval::String)
-  # TODO
-end
+        if ch == '\\'
+            at_eof(p) && throw(ArgumentError("unclosed property value"))
+            esc = advance!(p)
+            esc == '\n' && continue
+            write(buf, isspace(esc) ? ' ' : esc)
+        else
+            write(buf, ch ≠ '\n' && isspace(ch) ? ' ' : ch)
+        end
+    end
 
-function next_char!(parser::Parser; raise_ex=false)
-  ix = parser.state.ix += 1
-  if ix < parser.lim
-    parser.state.ch = parser.input_str[ix]
-    return
-  end
-
-  parser.state.ch = EOF
-  raise_ex && throw(ArgumentError("unexpected EOF"))
+    String(take!(buf))
 end

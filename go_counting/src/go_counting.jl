@@ -2,138 +2,147 @@ const BLACK = 'B'
 const WHITE = 'W'
 const NONE = ' '
 
-TT = UInt8
+const TT = UInt8
 
+"""
+    Point(x, y)
+
+A 1-based `(x, y)` coordinate on a [`GoBoard`](@ref), where `x` is the column
+and `y` is the row.
+"""
 struct Point
-  x::TT
-  y::TT
+    x::TT
+    y::TT
 end
 
-SP = Set{Union{Point, Nothing}}
-VP = Vector{Union{Point, Nothing}}
+"""
+    GoBoard(rows::AbstractVector{<:AbstractString})
 
+A rectangular Go board whose cells are `'B'` (`BLACK`), `'W'` (`WHITE`), or
+`' '` (`NONE`). Throws `ArgumentError` if `rows` is empty, jagged, exceeds
+`typemax(TT)` in either dimension, or contains invalid characters.
+"""
 struct GoBoard
-  board::Vector{String}
-  x_lim::TT
-  y_lim::TT
+    board::Vector{String}
+    x_lim::TT
+    y_lim::TT
 
-  function GoBoard(board::Vector{String})
-    @assert length(board) > 0
-    y_lim = length(board)
-    x_lim = length(board[1])
-    c_board = [board...]
-    new(c_board, x_lim, y_lim)
-  end
+    function GoBoard(rows::AbstractVector{<:AbstractString})
+        isempty(rows) && throw(ArgumentError("Board must not be empty"))
+        y_lim = length(rows)
+        x_lim = length(rows[1])
+        x_lim > 0 || throw(ArgumentError("Board rows must not be empty"))
+        (x_lim ≤ typemax(TT) && y_lim ≤ typemax(TT)) ||
+            throw(ArgumentError("Board dimensions must be ≤ $(Int(typemax(TT)))"))
+        for row ∈ rows
+            length(row) == x_lim ||
+                throw(ArgumentError("Board rows must have equal length"))
+            for ch ∈ row
+                ch ∈ (BLACK, WHITE, NONE) ||
+                    throw(ArgumentError("Invalid cell character: $ch"))
+            end
+        end
+        new(String.(rows), TT(x_lim), TT(y_lim))
+    end
 end
 
 ## Public API
 
 """
-    territory(goboard::GoBoard, x::TT, y::TT)::Tuple{Char, SP}
+    territory(goboard::GoBoard, x::Integer, y::Integer)
+    territory(goboard::GoBoard, p::Point)
 
-Find the owner and the territories given a coordinate (x, y) on the board
+Find the owner and connected empty territory containing coordinate `(x, y)`.
 
-Return a tuple, the first element being the owner of that area.  One of "W", "B", "".
-The second being a set of coordinates, representing the owner's territories.
-
-# Examples
-```jldoctest; setup = :(board = GoBoard(["  B  ", " B B ", "B W B", " W W ", "  W  "]))
-julia> territory(board, 3, 4)
-(WHITE, Set([Point(3, 4)]))
-```
+Returns a `(owner, points)` tuple where `owner::Char` is one of `BLACK` (`'B'`),
+`WHITE` (`'W'`), or `NONE` (`' '`), and `points::Set{Point}` is the set of empty
+intersections in that territory (empty if `(x, y)` holds a stone).
+Throws `ArgumentError` if `(x, y)` is outside the board.
 """
-function territory(goboard::GoBoard, x::TT, y::TT)::Tuple{Char, SP}
+function territory(goboard::GoBoard, x::TT, y::TT)
+    (1 ≤ x ≤ goboard.x_lim && 1 ≤ y ≤ goboard.y_lim) ||
+        throw(ArgumentError("Invalid coordinate: ($x, $y)"))
 
-  (!(1 ≤ x ≤ goboard.x_lim) || !(1 ≤ y ≤ goboard.y_lim)) && throw(ArgumentError("Invalid coordinate"))
+    goboard.board[y][x] ≠ NONE && return (NONE, Set{Point}())
 
-  goboard.board[y][x] != NONE && return (NONE, Set())
-
-  neighbors = get_neighbors(goboard, x, y)
-  length(neighbors) == 0 && return (NONE, Set([Point(x, y)])) # very unlikely, but for board with 1 cell
-
-  count = get_color_partition(goboard, neighbors)
-  count[BLACK] > 0 && count[WHITE] == 0 && count[NONE] == 0 && (return (BLACK, Set([Point(x, y)])))
-  count[BLACK] == 0 && count[WHITE] > 0 && count[NONE] == 0 && (return (WHITE, Set([Point(x, y)])))
-
-  get_territory(goboard, neighbors)
+    _flood_territory(goboard, Point(x, y))
 end
 
 function territory(goboard::GoBoard, x::Integer, y::Integer)
-  (x < 1 || y < 1) && throw(ArgumentError("Invalid coordinate"))
-  territory(goboard, TT(x), TT(y)) # truncation can happen!
+    (1 ≤ x ≤ goboard.x_lim && 1 ≤ y ≤ goboard.y_lim) ||
+        throw(ArgumentError("Invalid coordinate: ($x, $y)"))
+    territory(goboard, TT(x), TT(y))
 end
 
-territory(goboard::GoBoard, p::Point)::Tuple{Char, SP} = territory(goboard, p.x, p.y)
+territory(goboard::GoBoard, p::Point) = territory(goboard, p.x, p.y)
 
 """
-    territories(goboard::GoBoard)::Dict{String, Set{Point}}
+    territories(goboard::GoBoard)
 
-Find the owners and the territories of the whole board
-Returns A dictionary whose key being the owner, i.e. "W", "B", "".
-The value being a set of coordinates owned by the owner.
+Compute all territories on `goboard`.
 
-# Examples
-```jldoctest; setup = :(board = GoBoard([" BW ", " BW "]))
-julia> hres = territories(board)
-```
+Returns a `Dict{Char, Set{Point}}` mapping each of `BLACK`, `WHITE`, and `NONE`
+to the union of empty intersections owned by that player (or unowned).
 """
-function territories(goboard::GoBoard)::Dict{Char, Set{Point}}
-  hres = Dict{Char, Set{Point}}(BLACK => Set{Point}(), WHITE => Set{Point}(), NONE => Set{Point}())
+function territories(goboard::GoBoard)
+    hres = Dict{Char,Set{Point}}(
+        BLACK => Set{Point}(),
+        WHITE => Set{Point}(),
+        NONE => Set{Point}(),
+    )
 
-  done = Set{Point}()
-  for cpoint ∈ (Point(x, y) for x ∈ 1:goboard.x_lim, y ∈ 1:goboard.y_lim)
-    cpoint ∈ done && continue
-    color, territry = territory(goboard, cpoint)
-    union!(hres[color], territry)
-    union!(done, territry)
-  end
+    done = Set{Point}()
+    for y ∈ TT(1):goboard.y_lim, x ∈ TT(1):goboard.x_lim
+        goboard.board[y][x] ≠ NONE && continue
+        cpoint = Point(x, y)
+        cpoint ∈ done && continue
+        owner, region = _flood_territory(goboard, cpoint)
+        union!(hres[owner], region)
+        union!(done, region)
+    end
 
-  hres
+    hres
 end
 
-##
 ## Private Helpers
-##
-function get_neighbors(goboard::GoBoard, x::TT, y::TT)::Vector{Union{Point, Nothing}}
-  [Point(x - 1, y), Point(x + 1, y), Point(x, y - 1), Point(x, y + 1)] |>
-    l -> filter((p::Point) -> (1 ≤ p.x ≤ goboard.x_lim) && (1 ≤ p.y ≤ goboard.y_lim), l)
+
+function _neighbors(goboard::GoBoard, x::TT, y::TT)
+    nbs = Point[]
+    sizehint!(nbs, 4)
+    x > 1 && push!(nbs, Point(x - TT(1), y))
+    x < goboard.x_lim && push!(nbs, Point(x + TT(1), y))
+    y > 1 && push!(nbs, Point(x, y - TT(1)))
+    y < goboard.y_lim && push!(nbs, Point(x, y + TT(1)))
+    nbs
 end
 
-function get_color_partition(goboard::GoBoard, neighbors::VP)::Dict{Char, TT}
-  count = Dict{Char, TT}(BLACK => 0, NONE => 0, WHITE => 0)
-  for p ∈ neighbors
-    count[goboard.board[p.y][p.x]] += 1
-  end
-  count
-end
+function _flood_territory(goboard::GoBoard, start::Point)
+    visited = Set{Point}([start])
+    stack = Point[start]
+    has_black = false
+    has_white = false
 
-function get_territory(goboard::GoBoard, neighbors::VP)::Tuple{Char, SP}
-  done, territory = VP(), VP()
-  color = ' '
-
-  while length(neighbors) > 0
-    p = neighbors[1]
-    xy_color = goboard.board[p.y][p.x]
-    if color == ' '
-      (xy_color) != NONE && (color = xy_color)
-    elseif color == WHITE && xy_color == BLACK
-      color = NONE
-    elseif color == WHITE && xy_color == BLACK
-      color = NONE
+    while !isempty(stack)
+        p = pop!(stack)
+        for nb ∈ _neighbors(goboard, p.x, p.y)
+            cell = goboard.board[nb.y][nb.x]
+            if cell == BLACK
+                has_black = true
+            elseif cell == WHITE
+                has_white = true
+            elseif nb ∉ visited
+                push!(visited, nb)
+                push!(stack, nb)
+            end
+        end
     end
-    if xy_color ∈ (BLACK, WHITE)
-      neighbors = [neighbors[2:end]...]
-      push!(done, p)
+
+    owner = if has_black && !has_white
+        BLACK
+    elseif has_white && !has_black
+        WHITE
     else
-      c_neighbors = [
-        ρ for ρ ∈ get_neighbors(goboard, p.x, p.y) if ρ ∉ neighbors && p ∉ done
-      ]
-      push!(territory, p)
-      push!(done, p)
-      neighbors = [neighbors[2:end]..., c_neighbors...]
+        NONE
     end
-  end
-
-  color == ' ' && (color = NONE)
-  (color, Set(territory))
+    (owner, visited)
 end
