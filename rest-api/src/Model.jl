@@ -3,37 +3,45 @@ module Model
 using Parameters
 import Base: ==
 
-const Str = String
 const Money = Float64
-const DSF = Dict{Str,Money}
+const DSF = Dict{String,Money}
 const ZERO_TOL = 1e-9
 
+"""
+    NT(name; owes=Dict(), owed_by=Dict())
+
+Core ledger record for a user storing `name`, amounts owed to others (`owes`),
+and amounts owed by others (`owed_by`).
+"""
 @with_kw mutable struct NT
     name::String = ""
     owes::DSF = DSF()
     owed_by::DSF = DSF()
 
-    function NT(name::String; owes::DSF = DSF(), owed_by::DSF = DSF())
+    function NT(name::AbstractString; owes::DSF = DSF(), owed_by::DSF = DSF())
         @assert calc_sum(owes) ≥ zero(Money) && calc_sum(owed_by) ≥ zero(Money)
-        new(name, copy(owes), copy(owed_by))
+        new(String(name), copy(owes), copy(owed_by))
     end
 end
 
-##
-## User
-##
+"""
+    User(user::NT)
+    User(name::AbstractString)
+    User(duser::AbstractDict{<:AbstractString})
 
+User model pairing an `NT` ledger record with its cached net `balance`.
+"""
 mutable struct User
     user::NT
     balance::Money
 
     User(user::NT) = new(user, calc_balance(user.owes, user.owed_by))
-    User(name::String) = User(NT(name))
+    User(name::AbstractString) = User(NT(name))
 
     function User(duser::AbstractDict{<:AbstractString})
         owes_dict = DSF(String(k) => Money(v) for (k, v) ∈ get(duser, "owes", DSF()))
         owed_by_dict = DSF(String(k) => Money(v) for (k, v) ∈ get(duser, "owed_by", DSF()))
-        User(NT(String(duser["name"]); owes = owes_dict, owed_by = owed_by_dict))
+        User(NT(duser["name"]; owes = owes_dict, owed_by = owed_by_dict))
     end
 end
 
@@ -41,6 +49,12 @@ name(u::User) = u.user.name
 owes(u::User) = u.user.owes
 owed_by(u::User) = u.user.owed_by
 
+"""
+    update!(; borrower::User, lender::User, amt::Money)
+
+Record a loan of `amt` from `lender` to `borrower`, netting out any reciprocal
+debt, clearing near-zero entries, and recomputing both users' balances.
+"""
 function update!(; borrower::User, lender::User, amt::Money)
     attr_b = _update!(borrower, name(lender), amt, :owed_by)
     _post_update!(borrower, name(lender), attr_b)
@@ -59,11 +73,12 @@ function ==(u₁::User, u₂::User)::Bool
         u₁.balance ≈ u₂.balance
 end
 
+"""
+    Users()
+    Users(users::Vector{User})
 
-##
-## Users ≡ collection of User
-##
-
+In-memory collection of `User` records keyed under `:users`.
+"""
 struct Users
     coll::Dict{Symbol,Vector{User}}
 
@@ -75,18 +90,17 @@ coll(users::Users) = users.coll[:users]
 
 add_to_users!(users::Users, user::User) = push!(users.coll[:users], user)
 
-
-## The default global user collection (kept for backward compatibility)
+## Default global user collection (kept for backward compatibility)
 const YA_users = Ref{Users}(Users())
 
+"""
+    create_user([users::Users], name::AbstractString; owes=Dict(), owed_by=Dict())
 
-##
-## Other public API functions
-##
-
+Construct a new `User` and append it to `users` (defaulting to `YA_users[]`).
+"""
 function create_user(
     users::Users,
-    name::String;
+    name::AbstractString;
     owes::DSF = DSF(),
     owed_by::DSF = DSF(),
 )::User
@@ -95,21 +109,27 @@ function create_user(
     user
 end
 
-create_user(name::String; owes::DSF = DSF(), owed_by::DSF = DSF())::User =
+create_user(name::AbstractString; owes::DSF = DSF(), owed_by::DSF = DSF())::User =
     create_user(YA_users[], name; owes, owed_by)
 
+"""
+    create_iou(borrower::User, lender::User, amt::Money)
+
+Apply an IOU of `amt` between distinct `borrower` and `lender` users.
+"""
 function create_iou(borrower::User, lender::User, amt::Money)
     @assert name(borrower) ≠ name(lender)
     update!(; borrower, lender, amt)
 end
 
-
-##
-## Internal
-##
-
 calc_sum(iou::DSF)::Money = sum(values(iou); init = zero(Money))
 
+"""
+    calc_balance(owes::DSF, owed_by::DSF)
+
+Compute net balance `sum(owed_by) - sum(owes)`, snapping values within
+`ZERO_TOL` of zero to `0.0`.
+"""
 function calc_balance(owes::DSF, owed_by::DSF)::Money
     bal = calc_sum(owed_by) - calc_sum(owes)
     isapprox(bal, zero(Money); atol = ZERO_TOL) ? zero(Money) : bal
