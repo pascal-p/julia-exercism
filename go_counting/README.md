@@ -57,3 +57,11 @@ Library](http://senseis.xmp.net/).
 ### Adapted for julia
 
 - @corto
+
+## Lessons learned
+
+- **Contested territory color tracking:** The original `get_territory` duplicated `elseif color == WHITE && xy_color == BLACK` (omitting `BLACK` → `WHITE`) and reused `NONE == ' '` for both "no stone seen yet" and "contested", allowing a later stone to overwrite a contested region's owner. Tracking `has_black` and `has_white` booleans during flood-fill determines ownership cleanly and unambiguously.
+- **Starting flood-fill from the seed cell:** Passing only `neighbors` to `get_territory` dropped single empty intersections bordered by both `BLACK` and `WHITE` (e.g., `(3, 2)`, `(2, 3)`, and `(4, 3)` on the 5×5 board, which also hid a wrong expectation in `runtests.jl`). Seeding the stack/visited set with `Point(x, y)` handles all empty regions uniformly.
+- **Visited check and O(V + E) traversal:** Replaced the typo `p ∉ done` (instead of `ρ ∉ done`) and O(N²) slice-rebuilding `[neighbors[2:end]..., c_neighbors...]` with an iterative DFS using `Set{Point}` and `pop!`/`push!` on `Vector{Point}`.
+- **Bounds checking before `UInt8` conversion & board validation:** Validating `1 ≤ x ≤ x_lim` and `1 ≤ y ≤ y_lim` before converting `Integer` arguments to `TT` (`UInt8`) prevents `InexactError` on out-of-range coordinates like `300`. `GoBoard` now validates non-empty rectangular shape, `typemax(TT)` bounds, and valid cell characters with `ArgumentError`, and accepts `AbstractVector{<:AbstractString}`.
+- **Concrete types, `const` globals, and idiomatic Julia:** Marked `TT` as `const`, removed non-`const` `Union{Point,Nothing}` aliases in favor of concrete `Set{Point}` and `Vector{Point}`, computed in-bounds neighbors directly without `UInt8` underflow/overflow, adopted `∈`/`∉`/`≤`/`≠`, implicit final returns, short-circuit guards, and accurate 4-space indented docstrings.
