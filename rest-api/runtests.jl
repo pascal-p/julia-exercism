@@ -193,3 +193,122 @@ end
 
     @test_throws AssertionError post(api, Path("/iou"), "")
 end
+
+@testset "Edge cases" begin
+    @testset "GET /users with users list payload returns sorted subset" begin
+        api, _ = prep_test([Model.NT("Chuck"), Model.NT("Adam"), Model.NT("Bob")])
+        payload = JSON.json(DSA(:users => ["Chuck", "Adam"]))
+        resp = get(api, Path("/users"); payload)
+        exp = DSA(:users => Any[cons_user("Adam"), cons_user("Chuck")])
+
+        @test resp.status == 200
+        @test JSON.parse(resp.body; dicttype = DSA) == exp
+    end
+
+    @testset "GET /users with unknown single user returns 404" begin
+        api, _ = prep_test([Model.NT("Adam")])
+        payload = JSON.json(Dict{Symbol,String}(:user => "Nobody"))
+        resp = get(api, Path("/users"); payload)
+
+        @test resp.status == 404
+    end
+
+    @testset "GET unknown path returns 404" begin
+        api, _ = prep_test([])
+        resp = get(api, Path("/unknown"))
+
+        @test resp.status == 404
+    end
+
+    @testset "POST /add rejects duplicate user with 409" begin
+        api, _ = prep_test([Model.NT("Adam")])
+        payload = JSON.json(Dict{Symbol,String}(:user => "Adam"))
+        resp = post(api, Path("/add"), payload)
+
+        @test resp.status == 409
+        all_users = JSON.parse(get(api, Path("/users")).body; dicttype = DSA)[:users]
+        @test length(all_users) == 1
+    end
+
+    @testset "RestAPI accepts String-keyed Dict and isolates instances" begin
+        api1 = RestAPI(Dict{String,Vector{Model.User}}("users" => [Model.User("Adam")]))
+        api2 = RestAPI(Dict{String,Vector{Model.User}}("users" => [Model.User("Bob")]))
+        post(api1, Path("/add"), JSON.json(Dict(:user => "Chuck")))
+
+        u1 = JSON.parse(get(api1, Path("/users")).body; dicttype = DSA)[:users]
+        u2 = JSON.parse(get(api2, Path("/users")).body; dicttype = DSA)[:users]
+        @test length(u1) == 2
+        @test length(u2) == 1
+        @test u2[1][:user][:name] == "Bob"
+    end
+
+    @testset "Floating-point cancellation clears near-zero debt" begin
+        api, _ = prep_test([
+            Model.NT("Adam", owes = Dict("Bob" => 0.3)),
+            Model.NT("Bob", owed_by = Dict("Adam" => 0.3)),
+        ])
+        post(
+            api,
+            Path("/iou"),
+            JSON.json(DSA(:lender => "Adam", :borrower => "Bob", :amount => 0.1)),
+        )
+        resp = post(
+            api,
+            Path("/iou"),
+            JSON.json(DSA(:lender => "Adam", :borrower => "Bob", :amount => 0.2)),
+        )
+        exp = DSA(:users => Any[cons_user("Adam"), cons_user("Bob")])
+
+        @test resp.status == 201
+        @test JSON.parse(resp.body; dicttype = DSA) == exp
+    end
+
+    @testset "POST /iou integer amount and validation guards" begin
+        api, _ = prep_test([Model.NT("Adam"), Model.NT("Bob")])
+        resp = post(
+            api,
+            Path("/iou"),
+            JSON.json(DSA(:lender => "Adam", :borrower => "Bob", :amount => 5)),
+        )
+        @test resp.status == 201
+        act = JSON.parse(resp.body; dicttype = DSA)
+        @test act == DSA(
+            :users => Any[
+                cons_user("Adam"; owed_by = DSA(:Bob => 5.0), bal = 5.0),
+                cons_user("Bob"; owes = DSA(:Adam => 5.0), bal = -5.0),
+            ],
+        )
+
+        @test_throws AssertionError post(
+            api,
+            Path("/iou"),
+            JSON.json(DSA(:lender => "Adam", :borrower => "Adam", :amount => 1.0)),
+        )
+        @test_throws AssertionError post(
+            api,
+            Path("/iou"),
+            JSON.json(DSA(:lender => "Adam", :borrower => "Bob", :amount => 0.0)),
+        )
+        @test_throws AssertionError post(
+            api,
+            Path("/iou"),
+            JSON.json(DSA(:lender => "Adam", :borrower => "Bob", :amount => -2.0)),
+        )
+        @test_throws AssertionError post(
+            api,
+            Path("/iou"),
+            JSON.json(DSA(:lender => "Adam", :borrower => "Ghost", :amount => 1.0)),
+        )
+    end
+
+    @testset "Model.User Dict constructor computes balance" begin
+        d = Dict{String,Any}(
+            "name" => "Adam",
+            "owes" => Dict{String,Any}("Bob" => 2.5),
+            "owed_by" => Dict{String,Any}("Chuck" => 6.0),
+        )
+        u = Model.User(d)
+        @test Model.name(u) == "Adam"
+        @test u.balance ≈ 3.5
+    end
+end
