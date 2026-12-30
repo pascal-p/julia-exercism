@@ -3,44 +3,44 @@ using Test
 include("./larg_pal_prod.jl")
 
 @testset "largest palindrome prod / 2 digit number" begin
-  @test typeof(lpp(2)) <: Integer
-  @test lpp(2) == 9009 # ≡ 99 × 91
+    @test typeof(lpp(2)) <: Integer
+    @test lpp(2) == 9009 # ≡ 99 × 91
 end
 
 @testset "largest palindrome prod / 3 digit number" begin
-  @test lpp(3) == 906609  # 993 × 913
+    @test lpp(3) == 906609  # 993 × 913
 end
 
 @testset "largest palindrome prod / 4 digit number" begin
-  @test @time lpp(4) == 99000099  # 9999 × 9901
+    @test @time lpp(4) == 99000099  # 9999 × 9901
 end
 
 @testset "largest palindrome prod / 5 digit number" begin
-  @test @time lpp(5) == 9966006699  # ≡ 99979 × 99681
+    @test @time lpp(5) == 9966006699  # ≡ 99979 × 99681
 end
 
 @testset "largest palindrome prod / 6 digit number" begin
-  @test @time lpp(6) == 999000000999
+    @test @time lpp(6) == 999000000999
 end
 
 @testset "largest palindrome prod / 7 digit number" begin
-  @test @time lpp(7) ≡ 99956644665999 # ≡ 9998017 × 9997647
+    @test @time lpp(7) ≡ 99956644665999 # ≡ 9998017 × 9997647
 
-  # julia> @time lpp(7)
-  #   9.696088 seconds (333.90 M allocations: 14.927 GiB, 4.65% gc time)
-  # 99956644665999
+    # julia> @time lpp(7)
+    #   9.696088 seconds (333.90 M allocations: 14.927 GiB, 4.65% gc time)
+    # 99956644665999
 end
 
 @testset "largest palindrome prod / 8 digit number" begin
-  @test @time lpp₂(8)[1] ≡ 9999000000009999
+    @test @time lpp₂(8)[1] ≡ 9999000000009999
 end
 
 @testset "largest palindrome prod / 9 digit number" begin
-  @test @time lpp(9) ≡ 999900665566009999
+    @test @time lpp(9) ≡ 999900665566009999
 
-  # 535.411342 seconds (13.47 G allocations: 702.690 GiB, 5.79% gc time)
-  # Test Summary:                            | Pass  Total
-  # largest palindrome prod / 9 digit number |    1      1
+    # 535.411342 seconds (13.47 G allocations: 702.690 GiB, 5.79% gc time)
+    # Test Summary:                            | Pass  Total
+    # largest palindrome prod / 9 digit number |    1      1
 end
 
 # @testset "largest palindrome prod / 9 digit number" begin
@@ -56,10 +56,10 @@ end
 # end
 
 @testset "exceptions" begin
-  @test_throws ArgumentError lpp(0)
-  @test_throws ArgumentError lpp(-1)
-  @test_throws ArgumentError lpp("aaa")
-  @test_throws ArgumentError lpp(false)
+    @test_throws ArgumentError lpp(0)
+    @test_throws ArgumentError lpp(-1)
+    @test_throws ArgumentError lpp("aaa")
+    @test_throws ArgumentError lpp(false)
 end
 
 
