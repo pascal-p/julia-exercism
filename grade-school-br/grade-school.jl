@@ -1,70 +1,66 @@
 const VS = Vector{String}
 const DIV = Dict{Integer,VS}
-const SUE = Union{Symbol,Expr}
 
-extract_grade_arg(arg::SUE) = typeof(arg[end]) == Symbol ? arg[end] : arg[end].args[1]
-extract_grade_arg(arg::Vector{Any}) =
-    typeof(arg[end]) == Symbol ? arg[end] : arg[end].args[1]
-
-macro check_grade(fn::Expr)
-    ## fn == function with 2 arguments, interested only in the second argument
-    local fn_sign = fn.args[1].args
-    local _grade =
-        length(fn_sign) ∈ [3, 4] ? extract_grade_arg(fn_sign) :
-        extract_grade_arg(fn_sign[1].args)
-    ## replace body
-    fn.args[2] = quote
-        $(_grade) ≤ 0 && throw(ArgumentError("Expecting grade to be > 0, got $($_grade)"))
-        $(fn.args[2])
-    end
-    fn
-end
+_validate_grade(grade::Integer) =
+    grade > 0 || throw(ArgumentError("Expecting grade to be > 0, got $grade"))
 
 mutable struct Student
     name::String
     grade::Integer
 
-    # cannot use macro here...
     function Student(name::String, grade::Integer)
-        grade ≤ 0 && throw(ArgumentError("Expecting grade to be > 0"))
+        _validate_grade(grade)
         new(name, grade)
     end
 end
 
+"""
+    GradeSchool()
+
+Create an empty school roster mapping positive integer grades to sorted student names.
+"""
 struct GradeSchool
     students::Vector{Student}
     roster::DIV
 end
 
-GradeSchool()::GradeSchool = GradeSchool(Student[], DIV())
+GradeSchool() = GradeSchool(Student[], DIV())
 
-function student_roster(gr::GradeSchool)::DIV
-    foldl(
-        (d, pair) -> ((k, v) = pair; d[k] = [v...]; d), # equiv. (d, ((k, v) = pair...)) -> (d[k] = [v...]; d),
-        gr.roster |> collect; # list of Pair{Integer, Vector{String}}
-        init = DIV(),
-    )
+"""
+    student_roster(gr::GradeSchool)
+
+Return a defensive copy of the roster dictionary mapping each non-empty grade to its sorted student names.
+"""
+student_roster(gr::GradeSchool) = DIV(k => copy(v) for (k, v) ∈ gr.roster)
+
+"""
+    students_in_grade(gr::GradeSchool, grade::Integer)
+
+Return a freshly copied sorted `Vector{String}` of students enrolled in `grade`, or `String[]` if empty.
+Throws `ArgumentError` if `grade ≤ 0`.
+"""
+function students_in_grade(gr::GradeSchool, grade::Integer)
+    _validate_grade(grade)
+    haskey(gr.roster, grade) ? copy(gr.roster[grade]) : String[]
 end
 
-@check_grade function students_in_grade(gr::GradeSchool, grade::Integer)::VS
-    lst = get(gr.roster, grade, String[])
-    [lst...]
-end
+"""
+    add_student!(gr::GradeSchool, name::AbstractString, grade::Integer)
 
-@check_grade function add_student!(gr::GradeSchool, name::String, grade::Integer)::Nothing
-    ix = findfirst(stu -> stu.name == name, gr.students)
-    if ix === nothing
-        ## create
-        student = Student(name, grade)
-        push!(gr.students, student)
-        ix = gr.students |> length
-        _update_roster!(gr, name, grade, ix)
-        return nothing
+Enroll `name` in `grade`, moving them from their previous grade if already present.
+Throws `ArgumentError` if `grade ≤ 0`.
+"""
+function add_student!(gr::GradeSchool, name::AbstractString, grade::Integer)
+    _validate_grade(grade)
+    student_name = String(name)
+    ix = findfirst(stu -> stu.name == student_name, gr.students)
+    if isnothing(ix)
+        push!(gr.students, Student(student_name, grade))
+        _update_roster!(gr, student_name, grade, length(gr.students))
+    else
+        _update_roster!(gr, student_name, grade, ix)
+        gr.students[ix].grade = grade
     end
-    ## update
-    _update_roster!(gr, name, grade, ix)
-    gr.students[ix].grade = grade
-
     nothing
 end
 
@@ -72,21 +68,21 @@ end
 ## internal
 ##
 
-function _update_roster!(gr, name::String, grade::Integer, ix::Integer)::Nothing
-    ## remove student name at (original) grade from roster
+function _update_roster!(gr::GradeSchool, name::String, grade::Integer, ix::Integer)
+    ## remove student name from original grade; drop the grade key if it becomes empty
     gradeₒ = gr.students[ix].grade
-    v = get(gr.roster, gradeₒ, String[])
-    nv = filter(n -> n ≠ name, v)
-    if isempty(nv)
-        delete!(gr.roster, gradeₒ)
-    else
-        gr.roster[gradeₒ] = nv
+    if haskey(gr.roster, gradeₒ)
+        nv = filter(n -> n ≠ name, gr.roster[gradeₒ])
+        if isempty(nv)
+            delete!(gr.roster, gradeₒ)
+        else
+            gr.roster[gradeₒ] = nv
+        end
     end
 
     ## (re)add student at grade in roster
-    v = get(gr.roster, grade, String[])
+    v = get!(gr.roster, grade, String[])
     push!(v, name)
-    gr.roster[grade] = sort!(v)
-
+    sort!(v)
     nothing
 end
