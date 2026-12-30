@@ -1,16 +1,12 @@
-push!(LOAD_PATH, "../primes/src")
+const _PRIMES_SRC = joinpath(@__DIR__, "..", "primes", "src")
+_PRIMES_SRC ∈ LOAD_PATH || push!(LOAD_PATH, _PRIMES_SRC)
 using YA_PRIMES
 
-
 function sum_primes(n::T) where {T<:Integer}
-    """
-    returns the sum of the primes ≤ n
-    """
+    n ≤ 1 && return zero(T)
     pr = Primes{T}(n)
-
     sum(pr)
 end
 
-function sum_primes(::Any)
-    throw(ArgumentError("Not an integer argument"))
-end
+sum_primes(::Bool) = throw(ArgumentError("Not an integer argument"))
+sum_primes(::Any) = throw(ArgumentError("Not an integer argument"))
