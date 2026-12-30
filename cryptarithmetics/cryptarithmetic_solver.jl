@@ -1,6 +1,12 @@
 const OPS = (:+, :-)
 const NVALUES = 10  # digits 0..9
 
+"""
+    Eq(op::Symbol, lhs::AbstractVector{<:AbstractString}, rhs::AbstractString)
+
+Represent a cryptarithmetic equation `op(lhs...) == rhs`, where `op ∈ (:+, :-)` and
+each word is stored as a `Vector{Char}`.
+"""
 struct Eq
     op::Symbol
     lhs::Vector{Vector{Char}}
@@ -13,6 +19,12 @@ struct Eq
     end
 end
 
+"""
+    Env(assign::Dict{Char,Int}, poss::Dict{Char,Vector{Int}})
+
+Hold the variable-to-digit assignment (`-1` when unassigned) and each variable's domain
+of permitted digits.
+"""
 struct Env
     assign::Dict{Char,Int}
     poss::Dict{Char,Vector{Int}}
@@ -24,6 +36,11 @@ struct Env
     end
 end
 
+"""
+    clear_assign!(env::Env) -> Env
+
+Reset all variable assignments in `env` to `-1` (unassigned) and return `env`.
+"""
 function clear_assign!(env::Env)
     for var ∈ keys(env.assign)
         env.assign[var] = -1
@@ -31,13 +48,24 @@ function clear_assign!(env::Env)
     env
 end
 
+"""
+    read_input(expr::AbstractString) -> Tuple{Env,Eq}
+
+Parse a prefix-notation cryptarithmetic equation such as `"==(+(SEND, MORE), MONEY)"`
+into an `(Env, Eq)` pair. Leading letters of multi-digit words are constrained to `1:9`;
+single-digit words may take `0:9`.
+"""
 function read_input(expr::AbstractString)
     m = match(r"\A(==)\(([\+\-])\(([A-Z]+(?:,\s*[A-Z]+)+)\),\s*([A-Z]+)\)\z", expr)
     m === nothing && throw(ArgumentError("Invalid cryptarithmetic expression: $expr"))
 
-    op = Symbol(m[2])
-    lhs = [strip(s) for s ∈ split(m[3], r",\s*")]
-    pb = Eq(op, lhs, m[4])
+    op_str, lhs_str, rhs_str = m[2], m[3], m[4]
+    (op_str === nothing || lhs_str === nothing || rhs_str === nothing) &&
+        throw(ArgumentError("Invalid cryptarithmetic expression: $expr"))
+
+    op = Symbol(op_str)
+    lhs = [strip(s) for s ∈ split(lhs_str, r",\s*")]
+    pb = Eq(op, lhs, rhs_str)
 
     assign = Dict{Char,Int}()
     poss = Dict{Char,Vector{Int}}()
@@ -114,9 +142,7 @@ function _solve_linear(
     digits = Vector{Int}(undef, n)
 
     function backtrack(kx::Int, acc::T)::Bool
-        if kx > n
-            return acc == zero(T)
-        end
+        kx > n && return acc == zero(T)
         (acc + rem_pos[kx] < zero(T) || acc + rem_neg[kx] > zero(T)) && return false
 
         start_d = nonzero[kx] ? 1 : 0
@@ -125,9 +151,7 @@ function _solve_linear(
             used[d+1] && continue
             used[d+1] = true
             digits[kx] = d
-            if backtrack(kx + 1, acc + c * T(d))
-                return true
-            end
+            backtrack(kx + 1, acc + c * T(d)) && return true
             used[d+1] = false
         end
         false
@@ -136,13 +160,7 @@ function _solve_linear(
     backtrack(1, zero(T)) ? digits : nothing
 end
 
-function solve(env::Env, pb::Eq)
-    clear_assign!(env)
-    length(env.assign) > NVALUES && return (false, nothing)
-
-    max_len = max(maximum(length, pb.lhs), length(pb.rhs))
-    T = max_len ≤ 30 ? Int128 : BigInt
-
+function _solve_with_type(::Type{T}, env::Env, pb::Eq) where {T<:Integer}
     coeff_map = _build_coeffs(T, pb)
     vars = collect(keys(env.assign))
     sort!(vars; by = v -> abs(get(coeff_map, v, zero(T))), rev = true)
@@ -156,4 +174,19 @@ function solve(env::Env, pb::Eq)
         env.assign[v] = d
     end
     (true, env.assign)
+end
+
+"""
+    solve(env::Env, pb::Eq) -> Tuple{Bool,Union{Nothing,Dict{Char,Int}}}
+
+Solve the cryptarithmetic puzzle `(env, pb)` by converting the equation into a linear
+combination of variable coefficients and backtracking with signed suffix-bound pruning.
+Returns `(true, env.assign)` when a valid assignment exists, or `(false, nothing)` otherwise.
+"""
+function solve(env::Env, pb::Eq)
+    clear_assign!(env)
+    length(env.assign) > NVALUES && return (false, nothing)
+
+    max_len = max(maximum(length, pb.lhs), length(pb.rhs))
+    max_len ≤ 30 ? _solve_with_type(Int128, env, pb) : _solve_with_type(BigInt, env, pb)
 end

@@ -2,11 +2,6 @@ using Test
 
 include("./cryptarithmetic_solver.jl")
 
-##
-## use ulimit -s unlimited; julia runtests.jl
-##
-
-
 @testset "SEND + MORE = MONEY" begin
     expr = "==(+(SEND, MORE), MONEY)"
 
@@ -257,44 +252,3 @@ end
         @test_throws ArgumentError read_input("")
     end
 end
-
-
-#   9.593870 seconds (34.26 M allocations: 2.730 GiB, 9.80% gc time)
-# Test Summary:       | Pass  Total
-# SEND + MORE = MONEY |    9      9
-
-#   8.657626 seconds (33.94 M allocations: 2.703 GiB, 17.85% gc time)
-# Test Summary:    | Pass  Total
-# SUN + FUN = SWIM |    8      8
-
-#   6.926719 seconds (32.34 M allocations: 2.701 GiB, 13.43% gc time)
-# Test Summary:            | Pass  Total
-# GERALD + DONALD = ROBERT |   11     11
-
-#   6.884141 seconds (31.45 M allocations: 2.631 GiB, 12.66% gc time)
-# Test Summary:       | Pass  Total
-# COUNT - COIN = SNUB |    8      8
-
-#   3.208110 seconds (23.20 M allocations: 2.420 GiB, 22.03% gc time)
-# Test Summary:      | Pass  Total
-# EAT + THAT = APPLE |    6      6
-
-#  25.688375 seconds (66.68 M allocations: 3.608 GiB, 6.73% gc time)
-# Test Summary:                 | Pass  Total
-# FOO + BAR = ZOO is impossible |    2      2
-
-#   9.358140 seconds (77.95 M allocations: 4.817 GiB, 22.79% gc time)
-# Test Summary:                                        | Pass  Total
-# A + A + A + A + A + A + A + A + A + A + A + B == BCC |    3      3
-
-#   3.442288 seconds (24.61 M allocations: 2.481 GiB, 22.70% gc time)
-# Test Summary:            | Pass  Total
-# HE + SEES + THE == LIGHT |    7      7
-
-#  25.646390 seconds (183.92 M allocations: 9.432 GiB, 29.04% gc time)
-# Test Summary:                                         | Pass  Total
-# AND + A + STRONG + OFFENSE + AS + A + GOOD == DEFENSE |   10     10
-
-# 59.449906 seconds (809.69 M allocations: 37.977 GiB, 18.94% gc time)
-# Test Summary:          | Pass  Total
-# A very long expression |   10     10
