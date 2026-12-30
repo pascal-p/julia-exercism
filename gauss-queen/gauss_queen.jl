@@ -14,14 +14,14 @@
 const DT = Int32
 
 struct Queen
-  n::DT
-  vq::Vector{DT}
+    n::DT
+    vq::Vector{DT}
 
-  function Queen(n::DT)
-    @assert n > zero(DT) "Expecting n to be strictly positive"
+    function Queen(n::DT)
+        @assert n > zero(DT) "Expecting n to be strictly positive"
 
-    new(n, Vector{DT}(undef, n))
-  end
+        new(n, Vector{DT}(undef, n))
+    end
 end
 
 
@@ -29,14 +29,14 @@ end
 Check that position (r, c) is available (free) by comparing with positions already taken
 """
 function free_pos(q::Queen, r::DT, c::DT)::Bool
-  free = true
+    free = true
 
-  for pr ∈ one(DT):r - one(DT)
-    free = pos_not_taken(r, c, pr, q.vq[pr])
-    !free && break
-  end
+    for pr ∈ one(DT):(r-one(DT))
+        free = pos_not_taken(r, c, pr, q.vq[pr])
+        !free && break
+    end
 
-  free
+    free
 end
 
 
@@ -44,71 +44,72 @@ end
   Try 1 solution, given a column c (thus taking initial position at (r=1, c)
 
 """
-function queen_1sol(q::Queen; c::DT=one(DT))::Bool
-  @assert one(DT) ≤ c ≤ q.n "Expecting  1 ≤ $(c) ≤ $(q.n)"
+function queen_1sol(q::Queen; c::DT = one(DT))::Bool
+    @assert one(DT) ≤ c ≤ q.n "Expecting  1 ≤ $(c) ≤ $(q.n)"
 
-  function _place_next_queen(r::DT)::Bool
-    r == q.n && return true
+    function _place_next_queen(r::DT)::Bool
+        r == q.n && return true
 
-    poss = false
+        poss = false
 
-    for c ∈ one(DT):q.n
-      nr = r + one(DT)
+        for c ∈ one(DT):q.n
+            nr = r + one(DT)
 
-      if free_pos(q, nr, c)
-        q.vq[nr] = c
-        poss = _place_next_queen(nr)
-      end
+            if free_pos(q, nr, c)
+                q.vq[nr] = c
+                poss = _place_next_queen(nr)
+            end
 
-      poss && break
+            poss && break
+        end
+
+        poss
     end
 
-    poss
-  end
-
-  q.vq[1] = c
-  _place_next_queen(DT(1))
+    q.vq[1] = c
+    _place_next_queen(DT(1))
 end
 
 
 """
   All solutions
 """
-function queen_sols(q::Queen; display=false)
-  cnt = zero(DT)
+function queen_sols(q::Queen; display = false)
+    cnt = zero(DT)
 
-  function _place_next_queen(r::DT)
-   if r == q.n
-     display && display_sol(q)
-     cnt += 1
-     return
+    function _place_next_queen(r::DT)
+        if r == q.n
+            display && display_sol(q)
+            cnt += 1
+            return
 
-   else
-     for c ∈ one(DT):q.n
+        else
+            for c ∈ one(DT):q.n
 
-       if free_pos(q, r + DT(1), c)
-         q.vq[r + DT(1)] = c
+                if free_pos(q, r + DT(1), c)
+                    q.vq[r+DT(1)] = c
 
-          _place_next_queen(r + DT(1))
-       end
-     end
-   end
-  end
+                    _place_next_queen(r + DT(1))
+                end
+            end
+        end
+    end
 
-  _place_next_queen(zero(DT))
-  return cnt
+    _place_next_queen(zero(DT))
+    return cnt
 end
 
 
 function display_sol(q::Queen)
-  str = string("+", "---+" ^ q.n, "\n")
+    str = string("+", "---+" ^ q.n, "\n")
 
-  for r in 1:q.n
-    str = string(str, "|", "   |" ^ (q.vq[r] - 1), " Q |", "   |" ^ (q.n - q.vq[r]), "\n")
-    str = string(str, "+", "---+" ^ q.n, "\n")
-  end
+    for r = 1:q.n
+        str =
+            string(str, "|", "   |" ^ (q.vq[r] - 1), " Q |", "   |" ^ (q.n - q.vq[r]), "\n")
+        str = string(str, "+", "---+" ^ q.n, "\n")
+    end
 
-  println(str)
+    println(str)
 end
 
 
@@ -124,7 +125,7 @@ meaning these queens are NOT:
 (pr , pc) ≡ already (previously) taken row and col
 """
 function pos_not_taken(r::DT, c::DT, pr::DT, pc::DT)::Bool
-  @assert pr < r "Expected row $(pr) to be (strictly) less than (possible) row: $(r)"
+    @assert pr < r "Expected row $(pr) to be (strictly) less than (possible) row: $(r)"
 
-  pc ≠ c && abs(c - pc) ≠ r - pr
+    pc ≠ c && abs(c - pc) ≠ r - pr
 end

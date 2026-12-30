@@ -4,9 +4,9 @@ include("./gauss_queen.jl")
 
 # row: 1, col: 1
 @testset "4 queens - from pos. (1, 1) " begin
-  q = Queen(Int32(4))
+    q = Queen(Int32(4))
 
-  @test !queen_1sol(q; c=Int32(1))
+    @test !queen_1sol(q; c = Int32(1))
 end
 
 # row: 1, col: 2
@@ -24,9 +24,9 @@ end
 """
 
 @testset "4 queens - from pos. (1, 2) " begin
-  q = Queen(Int32(4))
+    q = Queen(Int32(4))
 
-  @test queen_1sol(q; c=Int32(2))
+    @test queen_1sol(q; c = Int32(2))
 
 end
 
@@ -46,9 +46,9 @@ end
 """
 
 @testset "5 queens - (1, 1) " begin
-  q = Queen(Int32(5))
+    q = Queen(Int32(5))
 
-  @test queen_1sol(q; c=Int32(1))
+    @test queen_1sol(q; c = Int32(1))
 end
 
 
@@ -67,9 +67,9 @@ end
 """
 
 @testset "5 queens - (1, 2) " begin
-  q = Queen(Int32(5))
+    q = Queen(Int32(5))
 
-  @test queen_1sol(q; c=Int32(2))
+    @test queen_1sol(q; c = Int32(2))
 end
 
 
@@ -94,11 +94,11 @@ end
 """
 
 @testset "8 queens - (1, 1) " begin
-  q = Queen(Int32(8))
-  r = queen_1sol(q; c=Int32(1))
+    q = Queen(Int32(8))
+    r = queen_1sol(q; c = Int32(1))
 
-  @test r
-  @test q.vq == Int32[1, 5, 8, 6, 3, 7, 2, 4]
+    @test r
+    @test q.vq == Int32[1, 5, 8, 6, 3, 7, 2, 4]
 end
 
 
@@ -123,24 +123,32 @@ end
 """
 
 @testset "8 queens - (1, 2) " begin
-  q = Queen(Int32(8))
-  r = queen_1sol(q; c=Int32(2))
+    q = Queen(Int32(8))
+    r = queen_1sol(q; c = Int32(2))
 
-  @test r
-  @test q.vq == Int32[2, 4, 6, 8, 3, 1, 7, 5]
+    @test r
+    @test q.vq == Int32[2, 4, 6, 8, 3, 1, 7, 5]
 end
 
 for (nq, n) ∈ [
-               (3, 0), (4, 2), (5, 10), (6, 4),
-               (7, 40), (8, 92), (9, 352),
-               (10, 724), (11, 2680), (12, 14_200),
-               (13, 73_712), (14, 365_596)
-               ]
+    (3, 0),
+    (4, 2),
+    (5, 10),
+    (6, 4),
+    (7, 40),
+    (8, 92),
+    (9, 352),
+    (10, 724),
+    (11, 2680),
+    (12, 14_200),
+    (13, 73_712),
+    (14, 365_596),
+]
 
-  @testset "$(nq) queens - all sols $(n)" begin
-    q = Queen(Int32(nq))
-    @test @time queen_sols(q) == Int32(n)
-  end
+    @testset "$(nq) queens - all sols $(n)" begin
+        q = Queen(Int32(nq))
+        @test @time queen_sols(q) == Int32(n)
+    end
 end
 
 
