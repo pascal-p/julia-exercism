@@ -1,10 +1,10 @@
 module YaGo
-  ## Yet Another Go ...
-  export Point
-  export GoBoard
-  export TT
+## Yet Another Go ...
+export Point
+export GoBoard
+export TT
 
-  export territory, territories
+export territory, territories
 
-  include("./go_counting.jl")
+include("./go_counting.jl")
 end
