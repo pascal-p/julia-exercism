@@ -72,3 +72,10 @@ Sometimes it is necessary to raise an exception. When you do this, you should in
 indicate what the source of the error is. This makes your code more readable and helps significantly with debugging. Not
 every exercise will require you to raise an exception, but for those that do, the tests will only pass if you include
 a message.
+
+## Lessons learned
+
+- **Recursive-descent parser over incomplete flat state machine:** Replaced the unfinished enum-driven state machine (which left `init_state!`, `value_state!`, `dispatch`, and `update_tree` unimplemented and could not handle nested variations) with a concise recursive-descent parser (`_parse_tree!`, `_parse_node!`, `_parse_key!`, `_parse_values!`, `_parse_value!`) that naturally handles chained nodes (`;A[1];B[2]`) and arbitrary child variations (`(...)(...)`).
+- **UTF-8 safe indexing without sentinel characters:** Replaced `ix += 1` byte indexing (which crashes on multi-byte UTF-8 characters and had an off-by-one `ix < lim` bug) and the `EOF = '@'` sentinel (which collided with literal `@` in property values) with `firstindex`/`lastindex`/`nextind` bounds checking on `Parser{S<:AbstractString}`.
+- **Exact SGF4 `Text` escaping & validation:** Implemented soft line break removal (`\\\n`), whitespace normalization to `' '` (preserving unescaped `\n`), literal unescaping (`\]`, `\\`, `\a`), uppercase-only key validation, duplicate key rejection, and trailing-character checks.
+- **Concrete `SgfTree` struct & idiomatic Julia:** Fixed the `chldren` typo and untyped `Dict`/`Vector` fields to concrete `Dict{String,Vector{String}}` and `Vector{SgfTree}`, implemented `Base.:(==)`, widened inputs to `AbstractString`, and used `∈`/`∉`/`≤`/`≠`, short-circuit guards, implicit final returns, and 4-space indented docstring signatures.
