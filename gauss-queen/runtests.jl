@@ -152,10 +152,28 @@ for (nq, n) ∈ [
 end
 
 
-#
-# q = Queen(Int32(4))
-# Queen(4, Int32[-1939537424, 32756, -1939537392, 32756])
-#
+@testset "edge cases and generic Int" begin
+    @test queen_sols(Queen(1)) == 1
+    @test queen_sols(Queen(2)) == 0
+    @test queen_sols(Queen(8)) == 92
+    @test queen_1sol(Queen(1); c = 1)
+    q = Queen(8)
+    @test queen_1sol(q; c = 1)
+    @test q.vq == [1, 5, 8, 6, 3, 7, 2, 4]
+    @test !pos_not_taken(2, 3, 1, 3) # same column
+    @test !pos_not_taken(3, 4, 1, 2) # same diagonal
+    @test pos_not_taken(3, 5, 1, 2)
+end
+
+@testset "exceptions" begin
+    @test_throws ArgumentError Queen(0)
+    @test_throws ArgumentError Queen(-4)
+    @test_throws ArgumentError Queen(true)
+    @test_throws ArgumentError queen_1sol(Queen(4); c = 0)
+    @test_throws ArgumentError queen_1sol(Queen(4); c = 5)
+    @test_throws ArgumentError pos_not_taken(1, 2, 1, 1)
+    @test_throws ArgumentError pos_not_taken(1, 2, 2, 1)
+end
 
 
 # Test Summary:                | Pass  Total
