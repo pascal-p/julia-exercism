@@ -16,6 +16,34 @@ end
     empty_grade = students_in_grade(grade_school, 2)
 
     @test empty_grade == []
+    @test student_roster(grade_school) == DIV(1 => ["Aimee"])
+    @test !haskey(student_roster(grade_school), 2)
+end
+
+@testset "Moving or re-adding with distinct equal String object" begin
+    grade_school = GradeSchool()
+    add_student!(grade_school, "Aimee", 2)
+    add_student!(grade_school, join(["Ai", "mee"]), 1)
+
+    @test students_in_grade(grade_school, 2) == []
+    @test students_in_grade(grade_school, 1) == ["Aimee"]
+    @test student_roster(grade_school) == DIV(1 => ["Aimee"])
+
+    # Re-adding same student to same grade does not duplicate
+    add_student!(grade_school, join(["Ai", "mee"]), 1)
+    @test students_in_grade(grade_school, 1) == ["Aimee"]
+end
+
+@testset "Moving one student leaves remaining students sorted" begin
+    grade_school = GradeSchool()
+    add_student!(grade_school, "Zoe", 2)
+    add_student!(grade_school, "Blair", 2)
+    add_student!(grade_school, "Aimee", 2)
+    add_student!(grade_school, "Blair", 3)
+
+    @test students_in_grade(grade_school, 2) == ["Aimee", "Zoe"]
+    @test students_in_grade(grade_school, 3) == ["Blair"]
+    @test student_roster(grade_school) == DIV(2 => ["Aimee", "Zoe"], 3 => ["Blair"])
 end
 
 @testset "Adding a student adds them to the roster for the given grade" begin
@@ -77,16 +105,22 @@ end
     roster = student_roster(grade_school)
     result = get(roster, 2, [])
     push!(result, "Oops.")
+    roster[99] = ["Intruder"]
+    delete!(roster, 2)
 
     @test student_roster(grade_school) == DIV(2 => ["Aimee"])
 end
 
-@testset "roster cannot be modified outside of module using students_in_drade()" begin
+@testset "roster cannot be modified outside of module using students_in_grade()" begin
     grade_school = GradeSchool()
     add_student!(grade_school, "Aimee", 2)
     push!(students_in_grade(grade_school, 2), "Ooops")
+    empty_res = students_in_grade(grade_school, 9)
+    @test empty_res isa Vector{String}
+    push!(empty_res, "Ghost")
 
     @test student_roster(grade_school) == DIV(2 => ["Aimee"])
+    @test isempty(students_in_grade(grade_school, 9))
 end
 
 
@@ -95,9 +129,11 @@ end
     add_student!(grade_school, "Aimee", 2)
 
     @test_throws ArgumentError students_in_grade(grade_school, 0)
+    @test_throws ArgumentError students_in_grade(grade_school, -3)
 end
 
 @testset "Exception /2" begin
     grade_school = GradeSchool()
     @test_throws ArgumentError add_student!(grade_school, "Aimee", -1)
+    @test_throws ArgumentError add_student!(grade_school, "Aimee", 0)
 end

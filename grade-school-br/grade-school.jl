@@ -36,10 +36,9 @@ struct GradeSchool
     roster::DIV
 end
 
-GradeSchool()::GradeSchool = GradeSchool(Vector{Student}[], DIV())
+GradeSchool()::GradeSchool = GradeSchool(Student[], DIV())
 
 function student_roster(gr::GradeSchool)::DIV
-    println("gr.roster |> collect: ", gr.roster |> collect;)
     foldl(
         (d, pair) -> ((k, v) = pair; d[k] = [v...]; d), # equiv. (d, ((k, v) = pair...)) -> (d[k] = [v...]; d),
         gr.roster |> collect; # list of Pair{Integer, Vector{String}}
@@ -76,14 +75,18 @@ end
 function _update_roster!(gr, name::String, grade::Integer, ix::Integer)::Nothing
     ## remove student name at (original) grade from roster
     gradeₒ = gr.students[ix].grade
-    v = get(gr.roster, gradeₒ, [])
-    nv = filter(n -> n !== name, v)
-    gr.roster[gradeₒ] = nv
+    v = get(gr.roster, gradeₒ, String[])
+    nv = filter(n -> n ≠ name, v)
+    if isempty(nv)
+        delete!(gr.roster, gradeₒ)
+    else
+        gr.roster[gradeₒ] = nv
+    end
 
     ## (re)add student at grade in roster
-    v = get(gr.roster, grade, [])
+    v = get(gr.roster, grade, String[])
     push!(v, name)
-    gr.roster[grade] = sort(v)
+    gr.roster[grade] = sort!(v)
 
     nothing
 end
