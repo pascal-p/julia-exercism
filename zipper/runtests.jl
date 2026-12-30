@@ -286,3 +286,65 @@ end
     expected = from_tree(initial) |> right! |> to_dict
     @test actual == expected
 end
+
+@testset "edge cases and bugs" begin
+    @testset "up! works on TreeNode-constructed trees" begin
+        t = TreeNode(1; left = TreeNode(2; right = TreeNode(3)), right = TreeNode(4))
+        z = from_tree(t)
+        @test (left!(z) |> right! |> up! |> value) == 2
+        @test (up!(z) |> value) == 1
+        @test up!(z) === nothing
+    end
+
+    @testset "up! works after set_left! and set_right!" begin
+        d = set_initial_dict()
+        z = from_tree(d)
+        set_left!(z, TreeNode(10; left = TreeNode(11)))
+        @test (left!(z) |> left! |> up! |> value) == 10
+        @test (up!(z) |> value) == 1
+
+        set_right!(z, TreeNode(20))
+        @test (right!(z) |> up! |> value) == 1
+    end
+
+    @testset "show does not stack overflow on parent-linked tree" begin
+        z = from_tree(set_initial_dict())
+        s = sprint(show, to_tree(z))
+        @test occursin("1", s)
+        @test occursin("3", s)
+    end
+
+    @testset "navigation after dead end returns nothing" begin
+        z = from_tree(set_initial_dict())
+        @test (left!(z) |> left!) === nothing
+        @test left!(z) === nothing
+        @test right!(z) === nothing
+        @test up!(z) === nothing
+        @test value(z) === nothing
+        @test_throws ArgumentError set_value(z, 99)
+        @test_throws ArgumentError set_left!(z, TreeNode(99))
+        @test_throws ArgumentError set_right!(z, TreeNode(99))
+    end
+
+    @testset "from_tree does not alias caller TreeNode" begin
+        original = TreeNode(1; left = TreeNode(2), right = TreeNode(4))
+        z = from_tree(original)
+        left!(z) |> z -> set_value(z, 99)
+        @test original.left.data == 2
+    end
+
+    @testset "empty and invalid trees" begin
+        z = from_tree(nothing)
+        @test value(z) === nothing
+        @test to_tree(z) === nothing
+        @test to_dict(z) === nothing
+        @test_throws ArgumentError from_tree("not a tree")
+    end
+
+    @testset "zipper equality" begin
+        initial = set_initial_dict()
+        z1 = from_tree(initial) |> left! |> up! |> right!
+        z2 = from_tree(initial) |> right!
+        @test z1 == z2
+    end
+end

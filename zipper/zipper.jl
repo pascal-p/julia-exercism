@@ -37,14 +37,7 @@ TreeNode(d::Dict) = _buildtree(d)
 set_value(tn::TreeNode{T}, value::T) where {T<:Any} = (tn.data = value; tn)
 
 function Base.show(io::IO, tn::TreeNode{T}) where {T<:Any}
-    if parent == nothing
-        print(io, (data = tn.data, left = tn.left, right = tn.right))
-    else
-        print(
-            io,
-            "TreeNode(data=$(tn.data), parent=$(tn.parent), left=$(tn.left), right=$(tn.right))",
-        )
-    end
+    print(io, "TreeNode(data=$(tn.data), left=$(tn.left), right=$(tn.right))")
 end
 
 ==(tn₁::TreeNode, tn₂::TreeNode) =
@@ -56,6 +49,8 @@ mutable struct Zipper
     tree::TN
     root::TN # for reset!
 end
+
+==(z₁::Zipper, z₂::Zipper) = z₁.tree == z₂.tree && z₁.root == z₂.root
 
 ## Public API
 function from_tree(tn)::Zipper
@@ -70,50 +65,48 @@ to_dict(zipper::Zipper) = _to_dict(zipper.root)
 value(zipper::Zipper) = zipper.tree !== nothing ? zipper.tree.data : nothing
 
 function left!(zipper::Zipper)
+    isnothing(zipper.tree) && return nothing
     zipper.tree = zipper.tree.left
-    zipper.tree === nothing ? nothing : zipper
+    isnothing(zipper.tree) ? nothing : zipper
 end
 
 function right!(zipper::Zipper)
+    isnothing(zipper.tree) && return nothing
     zipper.tree = zipper.tree.right
-    zipper.tree === nothing ? nothing : zipper
+    isnothing(zipper.tree) ? nothing : zipper
 end
 
 function set_value(zipper::Zipper, value::T) where {T<:Any}
-    @assert zipper !== nothing &&
-            zipper.tree != nothing &&
-            typeof(value) == typeof(zipper.tree.data)
+    isnothing(zipper.tree) && throw(ArgumentError("Zipper focus is empty"))
+    typeof(value) == typeof(zipper.tree.data) || throw(
+        ArgumentError(
+            "Expected value of type $(typeof(zipper.tree.data)), got $(typeof(value))",
+        ),
+    )
     zipper.tree.data = value
     zipper
 end
 
 function set_left!(zipper::Zipper, tn::TN)
-    # set left node of the focus node
-    zipper.tree.left = tn !== nothing ? _buildtree(tn) : tn
+    isnothing(zipper.tree) && throw(ArgumentError("Zipper focus is empty"))
+    child = isnothing(tn) ? nothing : _buildtree(tn)
+    !isnothing(child) && (child.parent = zipper.tree)
+    zipper.tree.left = child
     zipper
 end
 
-# function set_left!(zipper::Zipper, value::T) where {T <: Any}
-#   # set left node of the focus node
-#   @assert zipper !== nothing && zipper.tree != nothing && typeof(value) == typeof(zipper.tree.data)
-#   println("Good to go...")
-#   if zipper.tree.left === nothing
-#     zipper.tree.left = TreeNode(value; parent=zipper.tree)
-#   else
-#     zipper.tree.left.data = value
-#   end
-#   zipper
-# end
-
 function set_right!(zipper::Zipper, tn::TN)
-    # set right node of the focus node
-    zipper.tree.right = tn !== nothing ? _buildtree(tn) : tn
+    isnothing(zipper.tree) && throw(ArgumentError("Zipper focus is empty"))
+    child = isnothing(tn) ? nothing : _buildtree(tn)
+    !isnothing(child) && (child.parent = zipper.tree)
+    zipper.tree.right = child
     zipper
 end
 
 function up!(zipper::Zipper)
+    isnothing(zipper.tree) && return nothing
     zipper.tree = zipper.tree.parent
-    zipper.tree === nothing ? nothing : zipper
+    isnothing(zipper.tree) ? nothing : zipper
 end
 
 reset!(zipper::Zipper) = (zipper.tree = zipper.root; zipper)
@@ -136,7 +129,14 @@ function _buildtree(tn::Dict)
     end
 end
 
-_buildtree(tn::TreeNode) = tn
+function _buildtree(tn::TreeNode)
+    ln = _buildtree(tn.left)
+    rn = _buildtree(tn.right)
+    cnode = TreeNode(tn.data; left = ln, right = rn)
+    !isnothing(cnode.left) && (cnode.left.parent = cnode)
+    !isnothing(cnode.right) && (cnode.right.parent = cnode)
+    cnode
+end
 
 _buildtree(::Nothing) = nothing
 
