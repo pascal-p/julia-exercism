@@ -5,56 +5,56 @@ include("./circular_prime.jl")
 
 @testset "correctness" begin
 
-  @test typeof(circular_prime(100)) <: Integer
+    @test typeof(circular_prime(100)) <: Integer
 
-  @time res = circular_prime(100)
-  @test res == 13
+    @time res = circular_prime(100)
+    @test res == 13
 end
 
 @testset "circular_prime(200)" begin
-  @time res = circular_prime(200)
-  @test res == 15 # or 14
+    @time res = circular_prime(200)
+    @test res == 15 # or 14
 end
 
 @testset "circular_prime(500)" begin
-  @time res = circular_prime(500)
-  @test res == 20 # or 17?
+    @time res = circular_prime(500)
+    @test res == 20 # or 17?
 end
 
 @testset "circular_prime(1000)" begin
-  @time res = circular_prime(1000)
-  @test res == 25
+    @time res = circular_prime(1000)
+    @test res == 25
 end
 
 @testset "circular_prime(2000)" begin
-  @time res= circular_prime(2000)
-  @test res == 25 # or 29
+    @time res = circular_prime(2000)
+    @test res == 25 # or 29
 end
 
 @testset "circular_prime(100_000)" begin
-  @time res = circular_prime(100_000)
-  @test res == 43
-  # OK so far
+    @time res = circular_prime(100_000)
+    @test res == 43
+    # OK so far
 end
 
 @testset "circular_prime(250_000)" begin
-  @time res = circular_prime(250_000)
-  @test res == 45  # 43!
+    @time res = circular_prime(250_000)
+    @test res == 45  # 43!
 end
 
 @testset "circular_prime(500_000)" begin
-  @time res = circular_prime(500000)
-  @test res == 49   # 43!
+    @time res = circular_prime(500000)
+    @test res == 49   # 43!
 end
 
 @testset "circular_prime(750_000)" begin
-  @time res = circular_prime(750000)
-  @test res == 49     # 43!
+    @time res = circular_prime(750000)
+    @test res == 49     # 43!
 end
 
 @testset "circular_prime(1_000_000)" begin
-  @time res = circular_prime(1_000_000)
-  @test res == 55    # OK
+    @time res = circular_prime(1_000_000)
+    @test res == 55    # OK
 end
 
 
