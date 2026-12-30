@@ -39,46 +39,46 @@ end
         g = Game(3)
         move!(g, 3, :X)
         move!(g, 4, :X)
-        @test isnothing(g.current_winner[1])
+        @test isnothing(g.current_winner)
         move!(g, 5, :X)
-        @test g.current_winner[1] == :X
+        @test g.current_winner == :X
     end
 
     @testset "column win" begin
         g = Game(3)
         move!(g, 1, :O)
         move!(g, 4, :O)
-        @test isnothing(g.current_winner[1])
+        @test isnothing(g.current_winner)
         move!(g, 7, :O)
-        @test g.current_winner[1] == :O
+        @test g.current_winner == :O
     end
 
     @testset "main diagonal win" begin
         g = Game(3)
         move!(g, 0, :X)
         move!(g, 4, :X)
-        @test isnothing(g.current_winner[1])
+        @test isnothing(g.current_winner)
         move!(g, 8, :X)
-        @test g.current_winner[1] == :X
+        @test g.current_winner == :X
     end
 
     @testset "anti-diagonal win" begin
         g = Game(3)
         move!(g, 2, :O)
         move!(g, 4, :O)
-        @test isnothing(g.current_winner[1])
+        @test isnothing(g.current_winner)
         move!(g, 6, :O)
-        @test g.current_winner[1] == :O
+        @test g.current_winner == :O
     end
 
     @testset "4x4 diagonal win" begin
         g = Game(4)
         for cell ∈ (3, 6, 9)
             move!(g, cell, :X)
-            @test isnothing(g.current_winner[1])
+            @test isnothing(g.current_winner)
         end
         move!(g, 12, :X)
-        @test g.current_winner[1] == :X
+        @test g.current_winner == :X
     end
 end
 

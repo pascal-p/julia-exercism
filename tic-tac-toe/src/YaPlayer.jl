@@ -1,7 +1,5 @@
 module YaPlayer
-import Base: repr, ==
-
-export APlayer, HPlayer, RPlayer, CPlayer, get_move, repr, Player_Symbols, ==
+export APlayer, HPlayer, RPlayer, CPlayer, get_move, player_symbol, Player_Symbols
 
 include("./player.jl")
 end

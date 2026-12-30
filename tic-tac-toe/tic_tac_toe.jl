@@ -5,25 +5,32 @@ end
 using YaGame
 using YaPlayer
 
+"""
+    play(game::Game, x_player::APlayer, o_player::APlayer; disp_game=true, tsleep=0.2)
+
+Play a full tic-tac-toe match between `x_player` (`:X`) and `o_player` (`:O`).
+Returns the winning player's `Symbol`, or `nothing` on a tie.
+"""
 function play(
     game::Game,
     x_player::APlayer,
     o_player::APlayer;
-    disp_game = true,
-    tsleep = 0.2,
+    disp_game::Bool = true,
+    tsleep::Real = 0.2,
 )
     (
         x_player ≠ o_player &&
-        repr(x_player) == Player_Symbols[1] &&
-        repr(o_player) == Player_Symbols[2]
+        player_symbol(x_player) == Player_Symbols[1] &&
+        player_symbol(o_player) == Player_Symbols[2]
     ) || throw(ArgumentError("Expected distinct :X and :O players"))
 
     disp_game && show_num(Base.stdout, game)
-    symbol = repr(x_player)
+    symbol = player_symbol(x_player)
 
     while has_empty_cells(game)
         cell =
-            symbol == repr(x_player) ? get_move(x_player, game) : get_move(o_player, game)
+            symbol == player_symbol(x_player) ? get_move(x_player, game) :
+            get_move(o_player, game)
 
         if move!(game, cell, symbol)
             if disp_game
@@ -32,38 +39,46 @@ function play(
                 println()
             end
 
-            if game.current_winner[1] != nothing
+            if !isnothing(game.current_winner)
                 disp_game && println("$(symbol) wins!")
                 return symbol
             end
 
-            symbol = symbol == repr(x_player) ? repr(o_player) : repr(x_player)
+            symbol =
+                symbol == player_symbol(x_player) ? player_symbol(o_player) :
+                player_symbol(x_player)
         end
 
         disp_game && sleep(tsleep)
     end
 
     disp_game && println("Tie!")
-    return nothing
+    nothing
 end
 
+"""
+    interactive_play(n::Int=3)
+
+Run a single displayed `n × n` match between a random `:X` player and a minimax `:O` player.
+"""
 function interactive_play(n::Int = 3)
     x_player, o_player = RPlayer(Player_Symbols[1]), CPlayer(Player_Symbols[2])
-    game = Game(n)
-
-    play(game, x_player, o_player)
+    play(Game(n), x_player, o_player)
 end
 
-function simulation(; m = 1000, n = 3)
+"""
+    simulation(; m::Int=1000, n::Int=3)
+
+Simulate `m` games of `n × n` tic-tac-toe (`RPlayer(:X)` vs `CPlayer(:O)`) and
+return `(o_wins, x_wins, n_ties)`.
+"""
+function simulation(; m::Int = 1000, n::Int = 3)
     o_nwin, x_nwin, n_tie = 0, 0, 0
     x_player, o_player = RPlayer(Player_Symbols[1]), CPlayer(Player_Symbols[2])
 
-    for _ix ∈ 1:m
-        # ix % 100 == 0 && println("played $(ix) / $(m) games")
-        game = Game(n)
-        outcome = play(game, x_player, o_player; disp_game = false)
-
-        if outcome == nothing
+    for _ ∈ 1:m
+        outcome = play(Game(n), x_player, o_player; disp_game = false)
+        if isnothing(outcome)
             n_tie += 1
         elseif outcome == :O
             o_nwin += 1
@@ -75,53 +90,3 @@ function simulation(; m = 1000, n = 3)
     println("o_wins: $(o_nwin), x_wins: $(x_nwin), n_ties: $(n_tie)")
     (o_nwin, x_nwin, n_tie)
 end
-
-
-# simulation()
-
-#
-# usage:
-# include("./tic_tac_toe.jl")
-# interactive_play()
-# ...
-
-#
-# julia tic_tac_toe.jl
-# o_wins: 808, x_wins: 0, n_ties: 192
-
-# julia> @time simulation()
-# o_wins: 783, x_wins: 0, n_ties: 217
-#  81.815410 seconds (1.82 G allocations: 105.440 GiB, 6.96% gc time)
-# (783, 0, 217)
-
-#
-# @time interactive_play(4)
-# O plays move to cell 12
-# |----|----|----|----|
-# | O  | X  | O  | O  |
-# |----|----|----|----|
-# | O  | X  | X  | X  |
-# |----|----|----|----|
-# | O  | X  | _  | _  |
-# |----|----|----|----|
-# | O  | O  | X  | X  |
-# |----|----|----|----|
-#
-# O wins!
-#  76.821873 seconds (1.57 G allocations: 91.526 GiB, 6.57% gc time)
-# :O
-#
-# O plays move to cell 3
-# |----|----|----|----|
-# | O  | O  | O  | O  |
-# |----|----|----|----|
-# | X  | X  | _  | _  |
-# |----|----|----|----|
-# | _  | X  | _  | _  |
-# |----|----|----|----|
-# | _  | X  | _  | _  |
-# |----|----|----|----|
-#
-# O wins!
-#  90.307182 seconds (1.86 G allocations: 108.892 GiB, 7.89% gc time)
-# :O
