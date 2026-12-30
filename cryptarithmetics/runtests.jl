@@ -34,42 +34,33 @@ end
 @testset "SUN + FUN = SWIM" begin
     expr = "==(+(SUN, FUN), SWIM)"
 
-    exp = Dict{Char,Integer}(
-        'M' => 2,
-        'U' => 3,
-        'I' => 7,
-        'W' => 0,
-        'S' => 1,
-        'N' => 6,
-        'F' => 9,
-    ) # one possible solution
-
     (env, pb) = read_input(expr)
     @time has_sol, sol = solve(env, pb)
 
     @test has_sol
-
-    for k ∈ keys(exp)
-        @test sol[k] == exp[k]
-    end
+    @test length(unique(values(sol))) == length(sol)
+    @test all(d -> 0 ≤ d ≤ 9, values(sol))
+    @test sol['S'] ≠ 0 && sol['F'] ≠ 0
+    val(w) = foldl((acc, c) -> 10 * acc + sol[c], w; init = 0)
+    @test val("SUN") + val("FUN") == val("SWIM")
 end
 
 @testset "GERALD + DONALD = ROBERT" begin
     expr = "==(+(GERALD, DONALD), ROBERT)"
 
+    # Unique valid solution: 197485 + 526485 = 723970
     exp = Dict{Char,Integer}(
-        'B' => 1,
+        'B' => 3,
         'D' => 5,
         'A' => 4,
-        'L' => 6,
+        'L' => 8,
         'E' => 9,
-        'R' => 3,
-        'G' => 7,
+        'R' => 7,
+        'G' => 1,
         'T' => 0,
-        'N' => 8,
+        'N' => 6,
         'O' => 2,
-    ) # one possible solution
-    # ('B' => 3,'D' => 5,'A' => 4,'L' => 8,'E' => 9,'R' => 7,'G' => 1,'T' => 0,'O' => 2,'N' => 6)
+    )
 
     (env, pb) = read_input(expr)
     @time has_sol, sol = solve(env, pb)
@@ -203,6 +194,68 @@ end
         @test sol[k] == exp[k]
     end
 
+end
+
+@testset "edge cases" begin
+    @testset "multi-digit length difference (no truncation)" begin
+        # Max A + BBBB = 9 + 9999 = 10008 < 11111 = CCCCC (C ≥ 1), so impossible
+        (env, pb) = read_input("==(+(A, BBBB), CCCCC)")
+        has_sol, sol = solve(env, pb)
+        @test !has_sol
+        @test sol === nothing
+    end
+
+    @testset "binary subtraction underflow (final borrow must be 0)" begin
+        # 2-digit minus 3-digit is always negative, so impossible
+        (env, pb) = read_input("==(-(AB, CDE), FG)")
+        has_sol, sol = solve(env, pb)
+        @test !has_sol
+        @test sol === nothing
+    end
+
+    @testset "n-ary subtraction" begin
+        # 100 - 11*9 = 1 => A=9, B=1, C=0
+        expr = "==(-(BCC, A, A, A, A, A, A, A, A, A, A, A), B)"
+        (env, pb) = read_input(expr)
+        has_sol, sol = solve(env, pb)
+        @test has_sol
+        @test sol['A'] == 9
+        @test sol['B'] == 1
+        @test sol['C'] == 0
+    end
+
+    @testset "single-digit zero is allowed" begin
+        # A + BC == BC => A must be 0 (single-digit number may be 0)
+        (env, pb) = read_input("==(+(A, BC), BC)")
+        has_sol, sol = solve(env, pb)
+        @test has_sol
+        @test sol['A'] == 0
+        @test sol['B'] ≠ 0
+        @test sol['B'] ≠ sol['C']
+    end
+
+    @testset "more than 10 distinct letters is impossible" begin
+        (env, pb) = read_input("==(+(ABCDE, FGHIJ), KLMNO)")
+        has_sol, sol = solve(env, pb)
+        @test !has_sol
+        @test sol === nothing
+    end
+
+    @testset "SubString input and compact comma spacing" begin
+        raw = "  ==(+(SEND,MORE),MONEY)  "
+        (env, pb) = read_input(SubString(raw, 3, 24))
+        has_sol, sol = solve(env, pb)
+        @test has_sol
+        @test sol['S'] == 9
+        @test sol['M'] == 1
+        @test sol['Y'] == 2
+    end
+
+    @testset "invalid expressions throw ArgumentError" begin
+        @test_throws ArgumentError read_input("SEND + MORE = MONEY")
+        @test_throws ArgumentError read_input("==(*(A, B), C)")
+        @test_throws ArgumentError read_input("")
+    end
 end
 
 
