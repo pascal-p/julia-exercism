@@ -355,3 +355,68 @@ end
         ) == expected
     end
 end
+
+@testset "edge cases" begin
+    @testset "non-square rectangular grid: top-right to bottom-left (tall grid)" begin
+        # 5x3 grid: "cat" along (3,3) -> (4,2) -> (5,1)
+        grid = ["xxx", "xxx", "xxc", "xax", "txx"]
+        ws = WordSearch(grid)
+        @test find(ws, ["cat"]) ==
+              Dict{Symbol,NT_RANGE}(:cat => (_start = (3, 3), _end = (5, 1)))
+    end
+
+    @testset "non-square rectangular grid: top-right to bottom-left bounds (wide grid)" begin
+        # 2x5 grid: partial match "ca" at (1,5)->(2,4) must not throw BoundsError when checking row 3
+        grid = ["xxxxc", "xxxax"]
+        ws = WordSearch(grid)
+        @test find(ws, ["cat"]) === nothing
+    end
+
+    @testset "single-character word" begin
+        grid = ["abc", "def"]
+        ws = WordSearch(grid)
+        @test find(ws, ["e"]) ==
+              Dict{Symbol,NT_RANGE}(:e => (_start = (2, 2), _end = (2, 2)))
+        @test find(ws, ["z"]) === nothing
+    end
+
+    @testset "two-character word and word longer than grid" begin
+        grid = ["ab", "cd"]
+        ws = WordSearch(grid)
+        @test find(ws, ["ad", "bc", "abcd"]) == Dict{Symbol,NT_RANGE}(
+            :ad => (_start = (1, 1), _end = (2, 2)),
+            :bc => (_start = (1, 2), _end = (2, 1)),
+        )
+    end
+
+    @testset "empty word and empty word list" begin
+        grid = ["abc", "def"]
+        ws = WordSearch(grid)
+        @test find(ws, String[]) === nothing
+        @test find(ws, [""]) === nothing
+        @test find(ws, ["", "abc"]) ==
+              Dict{Symbol,NT_RANGE}(:abc => (_start = (1, 1), _end = (1, 3)))
+    end
+
+    @testset "empty or ragged grid" begin
+        @test_throws ArgumentError WordSearch(String[])
+        @test_throws ArgumentError WordSearch([""])
+        @test_throws ArgumentError WordSearch(["abc", "de"])
+    end
+
+    @testset "Unicode characters in grid and words" begin
+        grid = ["αβγδ", "έζηθ", "ικλμ"]
+        ws = WordSearch(grid)
+        @test find(ws, ["αζλ", "θγ"]) == Dict{Symbol,NT_RANGE}(
+            :αζλ => (_start = (1, 1), _end = (3, 3)),
+            :θγ => (_start = (2, 4), _end = (1, 3)),
+        )
+    end
+
+    @testset "SubString inputs and false starts" begin
+        grid = split("ababa\nabcda\naaaaa", "\n")
+        ws = WordSearch(grid)
+        @test find(ws, [SubString("xabcdy", 2, 5)]) ==
+              Dict{Symbol,NT_RANGE}(:abcd => (_start = (2, 1), _end = (2, 4)))
+    end
+end

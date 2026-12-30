@@ -17,12 +17,19 @@ macro for_(expr, body)
 end
 
 struct WordSearch
-    grid::AbstractVector{AbstractString}
+    grid::Vector{Vector{Char}}
     dim::NT_DIM
 end
 
-WordSearch(grid::AbstractVector{<: AbstractString}) =
-    WordSearch(grid, (nrows = length(grid), ncols = length(grid[1])))
+function WordSearch(grid::AbstractVector{<:AbstractString})
+    isempty(grid) && throw(ArgumentError("grid must not be empty"))
+    rows = [collect(row) for row ∈ grid]
+    ncols = length(rows[1])
+    ncols == 0 && throw(ArgumentError("grid rows must not be empty"))
+    all(r -> length(r) == ncols, rows) ||
+        throw(ArgumentError("all grid rows must have the same length"))
+    WordSearch(rows, (nrows = length(rows), ncols = ncols))
+end
 
 function find(ws::WordSearch, words::AbstractVector{<: AbstractString})
     result = Dict{Symbol,NT_RANGE}()
@@ -38,26 +45,38 @@ function find(ws::WordSearch, words::AbstractVector{<: AbstractString})
 end
 
 function multi_search(ws::WordSearch, word::AbstractString, coord, dir)::Tuple{Bool,DM}
+    chars = collect(word)
+    isempty(chars) && return (false, nothing)
     _match::DM = nothing
     ix = 1
 
     for r ∈ coord.row:ws.dim.nrows, c ∈ coord.col:ws.dim.ncols
-        word[ix] != ws.grid[r][c] && continue
+        chars[ix] != ws.grid[r][c] && continue
 
-        matches = neighboring_search(ws, word, ix + 1, r, c)
+        if length(chars) == 1
+            return (
+                true,
+                Dict{String,NT_RANGE}(String(word) => (_start = (r, c), _end = (r, c))),
+            )
+        end
+
+        matches = neighboring_search(ws, chars, ix + 1, r, c)
 
         length(matches) == 0 && continue
         ix += 1
-        _match === nothing &&
-            (_match = Dict{String,NT_RANGE}(word => (_start = (r, c), _end = (-1, -1))))
+        _match === nothing && (
+            _match = Dict{String,NT_RANGE}(
+                String(word) => (_start = (r, c), _end = (-1, -1)),
+            )
+        )
 
         for (rm, cm, dm) ∈ matches # dm is the direction of the match
             (dir != -1 && dm != dir) && continue
 
             # check if there is a full match in the given direction!
             _coord = (row = rm, col = cm, dir = dm)
-            if (_end = check_matching_dir(ws, word, ix, _coord)) !== nothing
-                _match[word] = (_start = _match[word]._start, _end = _end)
+            if (_end = check_matching_dir(ws, chars, ix, _coord)) !== nothing
+                _match[String(word)] = (_start = _match[String(word)]._start, _end = _end)
                 return (true, _match)
             end
         end
@@ -82,7 +101,7 @@ end
 """
 function check_matching_dir(
     ws::WordSearch,
-    word::AbstractString,
+    word::AbstractVector{Char},
     ix::Int,
     coord::NamedTuple,
 )
@@ -115,7 +134,7 @@ end
 
 function _dir_up_down(
     ws::WordSearch,
-    word::AbstractString,
+    word::AbstractVector{Char},
     tix::Tuple{Int,Int},
     coord::NamedTuple,
     frow,
@@ -145,7 +164,7 @@ end
 
 function _dir_left_right(
     ws::WordSearch,
-    word::AbstractString,
+    word::AbstractVector{Char},
     tix::Tuple{Int,Int},
     coord::NamedTuple,
     fcol,
@@ -175,7 +194,7 @@ end
 
 function _dir_dia_up(
     ws::WordSearch,
-    word::AbstractString,
+    word::AbstractVector{Char},
     tix::Tuple{Int,Int},
     coord::NamedTuple,
     frow,
@@ -191,7 +210,7 @@ function _dir_dia_up(
             (frow, fcol) = (r, c)
         end
     elseif coord.dir == 5
-        @for_ ((r, c) = (coord.row, coord.col); r ≤ ws.dim.ncols && c ≥ 1; (r += 1, c -= 1)) begin
+        @for_ ((r, c) = (coord.row, coord.col); r ≤ ws.dim.nrows && c ≥ 1; (r += 1, c -= 1)) begin
             jx > lim && break
             (word[jx] != ws.grid[r][c]) && return (false, jx, nothing, nothing)
             (frow, fcol) = (r, c)
@@ -209,7 +228,7 @@ end
 
 function _dir_dia_down(
     ws::WordSearch,
-    word::AbstractString,
+    word::AbstractVector{Char},
     tix::Tuple{Int,Int},
     coord::NamedTuple,
     frow,
@@ -245,7 +264,13 @@ function _dir_dia_down(
     (true, jx, frow, fcol)
 end
 
-function neighboring_search(ws::WordSearch, word::AbstractString, ix::Int, rₒ::Int, cₒ::Int)
+function neighboring_search(
+    ws::WordSearch,
+    word::AbstractVector{Char},
+    ix::Int,
+    rₒ::Int,
+    cₒ::Int,
+)
     matches = []
     ix_dir = 1
 
