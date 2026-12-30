@@ -13,9 +13,12 @@ struct Sieve{T}
     function Sieve{T}(cp::Vector{T}, flag::Vector{Bool}, n::T) where {T}
         @assert n > 2
 
-        if length(flag) < length(cp)
-            nflag = fill(true, length(cp)) ## make defensive copy of flag
-            copyto!(nflag, flag)
+        nflag = if length(flag) < length(cp)
+            nf = fill(true, length(cp)) ## make defensive copy of flag
+            copyto!(nf, flag)
+            nf
+        else
+            copy(flag)
         end
 
         eratosthenes!(cp, nflag, n)
@@ -35,13 +38,13 @@ end
 
 function prime_list(s::Sieve{T}) where {T}
     jx, primes = one(T), Vector{T}(undef, s.np)
-    for ix = 1:length(s.cp)
+    for ix ∈ eachindex(s.cp)
         if s.flag[ix]
             primes[jx] = s.cp[ix]
             jx += 1
         end
     end
-    return primes
+    primes
 end
 
 ## iterator
@@ -67,11 +70,10 @@ Base.length(iter::Sieve{T}) where {T} = iter.np
 Base.eltype(iter::Sieve{T}) where {T} = T
 
 function is_prime(s::Sieve{T}, n::T) where {T}
-    @assert n ≤ s.n "Expected n:$(n) to be less than $(length(s.cp))"
-    if n ≤ s.n
-        ix = findfirst(x -> x == n, s.cp)
-        return ix === nothing ? false : s.flag[ix]
-    end
+    @assert n ≤ s.n "Expected n:$(n) to be ≤ $(s.n)"
+    n < 2 && return false
+    ix = searchsortedfirst(s.cp, n)
+    ix ≤ length(s.cp) && s.cp[ix] == n && return s.flag[ix]
     false
 end
 
@@ -81,68 +83,67 @@ end
 ##
 ## ================================================================
 
-"""
-1 - get all primes ≤ n
-  => need to generate those primes
-
-2 - ∀ prime, check whether prime is circular by rotating its digits
-  => need to generate all rotations of a given number
-"""
-function circular_prime(n::Integer)::Integer
-    ne = max(4n, rotation(n)...)
-    primes = Sieve{Int}(
-        [FIRST_PRIME..., collect(23:2:ne)...],
-        [true, true, true, true, true, true, true, true],
-        ne,
-    )
-    t_n = typeof(n)
-    cnt = zero(t_n)
-
-    for p ∈ primes
-        p > n && break
-        all_primes = true
-
-        for cp ∈ rotation(p)[2:end]
-            # Do not count rotation for which cp is > than the limit
-            if cp > ne
-                all_primes = false
-                break
+function _sieve_flags(limit::Int)
+    flags = fill(true, limit)
+    limit ≥ 1 && (flags[1] = false)
+    for p ∈ 2:isqrt(limit)
+        if @inbounds flags[p]
+            @inbounds for m ∈ (p*p):p:limit
+                flags[m] = false
             end
+        end
+    end
+    flags
+end
 
-            if !is_prime(primes, cp)
+function _has_only_odd_nonfive_digits(p::Integer)
+    while p > 0
+        p, d = divrem(p, 10)
+        (d == 5 || iseven(d)) && return false
+    end
+    true
+end
+
+function circular_prime(n::Integer)
+    n < 2 && return zero(n)
+    max_p = iseven(n) ? n - 1 : n
+    limit = max(n, 10^ndigits(max_p) - 1)
+    flags = _sieve_flags(Int(limit))
+
+    cnt = zero(n)
+    for p ∈ 2:Int(n)
+        @inbounds flags[p] || continue
+        p ≥ 10 && !_has_only_odd_nonfive_digits(p) && continue
+
+        all_primes = true
+        for cp ∈ rotation(p)
+            if !@inbounds flags[cp]
                 all_primes = false
                 break
             end
         end
-
-        all_primes && (cnt += one(t_n))
+        all_primes && (cnt += one(n))
     end
-
-    return cnt
+    cnt
 end
 
-
-"""
-Generate all the prime numbers ≤ n
-"""
 function eratosthenes!(cp::Vector{T}, flag::Vector{Bool}, n::Integer) where {T}
+    length(cp) < 9 && return nothing
     ix_pf = 2
-    pf = cp[ix_pf]               ## first odd prime factor 3 at pos. 2, this is 3
+    pf = cp[ix_pf]               ## first odd prime factor 3 at pos. 2
 
     while pf * pf ≤ n
-        ix = 9                     ## starting at cp[9] ≡ 23 - first candidate prime to test
+        ix = 9                   ## starting at cp[9] ≡ 23 - first candidate prime to test
 
         found_multiple = false
-        while ix ≤ length(cp)      ## upper limit
+        while ix ≤ length(cp)
             if cp[ix] == pf
                 # NO-OP
-                #
-            elseif cp[ix] % pf == 0  ## eliminate all candidate prime multiple of pf
+            elseif cp[ix] % pf == 0  ## eliminate all candidate prime multiples of pf
                 flag[ix] = false
                 found_multiple = true
-
             elseif !found_multiple
-                ix += 1                ## try to find a multiple
+                ix += 1              ## try to find a multiple
                 continue
             end
 
@@ -150,31 +151,28 @@ function eratosthenes!(cp::Vector{T}, flag::Vector{Bool}, n::Integer) where {T}
         end
 
         ix_pf += 1
-        while !flag[ix_pf]
+        while ix_pf ≤ length(flag) && !flag[ix_pf]
             ix_pf += 1
         end
+        ix_pf > length(cp) && break
 
         pf = cp[ix_pf]
     end
-    #
-    # @assert cp[13] == 31 && flag[13] "Expected cp[13] == 31 (got $(cp[13])) and flag[13] to be true, got: $(flag[13])"
-    #
+    nothing
 end
 
-
-"""
-Generate all rotations of given (prime) number p
-"""
-function rotation(p::Integer)::Vector{Integer}
-    n, ndigits = p, floor(Int, log(p)/log(10)) + 1
-    v = Vector{Integer}(undef, ndigits)
+function rotation(p::T) where {T<:Integer}
+    len = ndigits(p)
+    pow10 = T(10)^(len - 1)
+    n = p
+    v = Vector{T}(undef, len)
     v[1] = n
 
-    for ix = 2:ndigits
-        q, r = divrem(n, 10^(ndigits - 1))
+    for ix ∈ 2:len
+        q, r = divrem(n, pow10)
         n = 10r + q
         v[ix] = n
     end
 
-    return unique(v)
+    unique(v)
 end
